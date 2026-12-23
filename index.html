@@ -1,0 +1,2647 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบสำรวจและตรวจสอบตำแหน่งหม้อแปลง (กฟส.บรบือ)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #6b21a8;
+      --primary-hover: #581c87;
+      --blue: #1d4ed8;
+      --success: #15803d;
+      --warn: #b45309;
+      --danger: #b91c1c;
+      --info: #0369a1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 { font-size: 1.28rem; margin: 0; color: var(--primary); }
+    .topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; margin-bottom: 14px;
+    }
+    .net-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+      border: 1px solid var(--border); background: #fff;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot-on { background: #16a34a; }
+    .dot-off { background: #dc2626; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px; margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .step-title {
+      font-size: 1rem; font-weight: 700; color: var(--primary);
+      margin-bottom: 10px;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .col { flex: 1 1 210px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; color: #334155; }
+    input[type="text"], input[type="number"], input[type="file"], select, textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1;
+      border-radius: 8px; font-size: 0.95rem; background: #fff;
+    }
+    button, .btn-link {
+      cursor: pointer; border: none; border-radius: 8px; text-decoration: none;
+      padding: 10px 14px; font-size: 0.9rem; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: 0.15s;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-blue { background: var(--blue); color: #fff; }
+    .btn-nav { background: #0f766e; color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-info { background: var(--info); color: #fff; }
+    .btn-warn { background: #d97706; color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid #cbd5e1; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    #map {
+      width: 100%; height: 350px; border: 1px solid var(--border);
+      border-radius: 10px; margin-top: 10px; z-index: 1;
+    }
+    .legend {
+      display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px;
+      font-size: 0.82rem; color: #334155;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,0.25); }
+    .edit-box {
+      margin-top: 14px; padding: 14px; border-radius: 10px;
+      background: #fffbeb; border: 1.5px solid #f59e0b; display: none;
+    }
+    .check-group { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .check-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #fff; border: 1px solid #fcd34d; padding: 6px 10px;
+      border-radius: 8px; font-size: 0.85rem; cursor: pointer;
+    }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px;
+      font-size: 0.76rem; font-weight: 700;
+    }
+    .b-ok { background: #dcfce7; color: var(--success); }
+    .b-diff { background: #fee2e2; color: var(--danger); }
+    .b-unvisited { background: #dbeafe; color: var(--blue); }
+    .b-nocoord { background: #f1f5f9; color: #475569; }
+    .b-pending { background: #fef3c7; color: var(--warn); }
+    .b-syncing { background: #e0f2fe; color: var(--info); }
+    .b-synced { background: #dcfce7; color: var(--success); }
+    .b-error { background: #fee2e2; color: var(--danger); }
+    .meta { font-size: 0.85rem; color: var(--muted); line-height: 1.5; }
+    .preview-img {
+      margin-top: 10px; max-width: 100%; max-height: 260px;
+      border-radius: 8px; border: 1px solid var(--border); display: none;
+    }
+    .item-card {
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; margin-top: 10px; background: #fafafa;
+    }
+    .item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+    .small { font-size: 0.8rem; color: var(--muted); }
+    .config-banner {
+      background: #fefce8; border: 1px solid #fde047; border-radius: 10px;
+      padding: 12px; margin-bottom: 14px; font-size: 0.88rem;
+    }
+
+    .page-view { display: block; }
+    .page-hidden { display: none !important; }
+    .step2-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      flex-wrap: wrap; margin-bottom: 12px; padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .selected-summary-bar {
+      background: #f5f3ff; border: 1.5px solid #c4b5fd; border-radius: 10px;
+      padding: 12px; margin-bottom: 14px; font-size: 0.9rem;
+    }
+    .selected-summary-bar strong { color: var(--primary); }
+    .admin-box {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;
+      padding: 10px 12px; margin-bottom: 12px; font-size: 0.86rem;
+    }
+    .item-check { transform: scale(1.15); cursor: pointer; margin-right: 6px; }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+
+    /* === Responsive สำหรับหน้าจอโทรศัพท์มือถือ === */
+    @media (max-width: 640px) {
+      body { padding: 8px; }
+      .container { max-width: 100%; }
+      h1 { font-size: 1.08rem; }
+      .topbar { gap: 6px; margin-bottom: 10px; }
+      .net-pill { font-size: 0.76rem; padding: 4px 8px; }
+      .card { padding: 12px; border-radius: 10px; margin-bottom: 10px; }
+      .step-title { font-size: 0.94rem; }
+      .row { gap: 8px; }
+      .col { flex: 1 1 100%; min-width: 0; }
+      input[type="text"], input[type="number"], input[type="password"], input[type="file"], select, textarea {
+        font-size: 16px; /* ป้องกัน iOS Safari ซูมหน้าจออัตโนมัติ */
+        padding: 9px 10px;
+      }
+      button, .btn-link {
+        padding: 9px 12px;
+        font-size: 0.86rem;
+        width: 100%;
+      }
+      .btn-sm { width: auto; padding: 6px 10px; font-size: 0.78rem; }
+      .step2-header { flex-direction: column; align-items: stretch; gap: 8px; }
+      .step2-header button { width: 100%; }
+      #map { height: 280px; }
+      .legend { gap: 8px; font-size: 0.76rem; }
+      .admin-box .row { flex-direction: column; align-items: stretch; }
+      #adminPinInput { width: 100% !important; }
+      .item-top { flex-direction: column; align-items: stretch; }
+      .item-top .row { width: 100%; justify-content: flex-start; }
+      .check-pill { font-size: 0.8rem; padding: 5px 8px; }
+      .meta { font-size: 0.82rem; word-break: break-word; }
+    }
+    html, body { overflow-x: hidden; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <h1>⚡ สำรวจหม้อแปลงและตำแหน่งติดตั้ง (PEA)</h1>
+      <div id="netStatus" class="net-pill">
+        <span id="netDot" class="dot"></span>
+        <span id="netText">กำลังตรวจสอบเครือข่าย...</span>
+      </div>
+    </div>
+
+    <!-- ========== หน้า 1: แผนที่ เลือกหม้อแปลง และรายการที่สำรวจ ========== -->
+    <div id="page1" class="page-view">
+
+
+    <!-- ฐานข้อมูล Google Sheets & การซิงก์ -->
+    <div class="card">
+      <div class="row" style="align-items: center; justify-content: space-between;">
+        <div>
+          <strong>ฐานข้อมูลหม้อแปลง &amp; การซิงก์ Google Sheets / Drive</strong>
+          <div id="masterMeta" class="small">กำลังโหลดข้อมูลจากเครื่อง...</div>
+        </div>
+        <div class="row">
+          <button id="pullMasterBtn" class="btn-primary" onclick="pullMasterFromSheet()">📥 ดึงฐานข้อมูลจาก Google Sheets</button>
+          <button id="syncBtn" class="btn-info" onclick="manualSync()">☁️ ซิงก์ผลสำรวจ + รูป</button>
+          <button class="btn-outline" onclick="exportCSV()">Export CSV</button>
+          <button id="exportShpBtn" class="btn-outline" onclick="exportShapefileZip()">Export SHP (.zip)</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top: 8px; align-items: center; justify-content: space-between;">
+        <div id="syncProgressBox" class="small" style="color: #334155;">พร้อมใช้งาน</div>
+        <label class="check-pill" style="margin:0; background:#f8fafc; border-color:#cbd5e1;">
+          <input type="checkbox" id="autoRealtimeToggle" checked onchange="toggleAutoRealtime(this.checked)" />
+          <span>อัปเดตเรียลไทม์อัตโนมัติ (ทุก 8 วิ)</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- ขั้นที่ 1: แผนที่และนำทาง -->
+    <div class="card">
+      <div class="step-title">ขั้นที่ 1: ค้นหา ดูสถานะบนแผนที่ และนำทางด้วย Google Maps</div>
+      <div class="row">
+        <div class="col">
+          <label for="searchInput">ค้นหารหัส PEA No / สถานที่ติดตั้ง</label>
+          <div style="display:flex;gap:6px;align-items:stretch;">
+            <input type="text" id="searchInput" placeholder="เช่น TR23-004190 หรือ โสกขุ่น..." oninput="applyFilterAndRefresh(false)" onkeydown="if(event.key==='Enter'){event.preventDefault();searchAndFocusTR();}" style="flex:1 1 auto;" />
+            <button type="button" class="btn-primary btn-sm" onclick="searchAndFocusTR()" style="white-space:nowrap;width:auto;">🔍 ค้นหา TR</button>
+            <button type="button" class="btn-outline btn-sm" onclick="clearSearchTR()" style="white-space:nowrap;width:auto;" title="ล้างคำค้นหา">ล้าง</button>
+          </div>
+        </div>
+        <div class="col">
+          <label for="filterStatusSelect">กรองสถานะการสำรวจ</label>
+          <select id="filterStatusSelect" onchange="applyFilterAndRefresh(true)">
+            <option value="all">ทั้งหมด</option>
+            <option value="unvisited">🔵 ยังไม่สำรวจ (ป้องกันสำรวจซ้ำ)</option>
+            <option value="nocoord">⚪ ยังไม่มีพิกัดในระบบ (ต้องลงพิกัด)</option>
+            <option value="ok">🟢 สำรวจแล้ว (ตรงตามระบบ)</option>
+            <option value="mismatch">🔴 สำรวจแล้ว (พบจุดแก้ไข)</option>
+          </select>
+        </div>
+        <div class="col">
+          <label for="filterKvaSelect">กรองขนาด kVA</label>
+          <select id="filterKvaSelect" onchange="applyFilterAndRefresh(true)">
+            <option value="all">ทุกขนาด kVA</option>
+          </select>
+        </div>
+        <div class="col">
+          <label for="transformerSelect">เลือกรายการหม้อแปลง (<span id="masterCount">0</span>)</label>
+          <select id="transformerSelect" onchange="onSelectTransformer(true)"></select>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top: 10px; align-items: center; justify-content: space-between; gap: 8px;">
+        <div id="mapLocateStatus" class="small">แตะ "ตำแหน่งปัจจุบัน" เพื่อเลื่อนแผนที่มายังจุดที่ยืนอยู่และเทียบระยะกับหมุดที่เลือก</div>
+        <button type="button" id="btnCurrentLocationMap" class="btn-blue btn-sm" onclick="focusCurrentLocationOnMap()">📍 ตำแหน่งปัจจุบัน</button>
+      </div>
+      <div id="map"></div>
+      <div class="legend">
+        <span class="legend-item"><span class="swatch" style="background:#2563eb;"></span> ยังไม่สำรวจ</span>
+        <span class="legend-item"><span class="swatch" style="background:#16a34a;"></span> สำรวจแล้ว (ตรงตามระบบ)</span>
+        <span class="legend-item"><span class="swatch" style="background:#dc2626;"></span> สำรวจแล้ว (พบจุดแก้ไข)</span>
+        <span class="legend-item"><span class="swatch" style="background:#ea580c;"></span> พบใหม่ (ไม่มีใน master)</span>
+        <span class="legend-item"><span class="swatch" style="background:#7c3aed;"></span> ตำแหน่ง GPS ผู้สำรวจ</span>
+        <span id="mapLimitNote" class="small"></span>
+      </div>
+
+      <div id="sysInfoBox" class="item-card">
+        <div class="meta">ยังไม่ได้เลือกรายการหม้อแปลง — ใส่ Web App URL แล้วกด "ดึงฐานข้อมูลจาก Google Sheets" เพื่อเริ่มต้น</div>
+      </div>
+    </div>
+
+
+    <!-- ปุ่มบันทึกหม้อแปลงพบใหม่ (ไม่มีใน master) และปุ่มไปยังหน้าที่ 3: รายการที่สำรวจแล้ว -->
+    <div class="card">
+      <div class="row" style="justify-content: center; gap: 10px;">
+        <button type="button" class="btn-warn" onclick="goToNewTransformerSurvey()" style="flex: 1 1 260px; max-width: 380px;">➕ พบหม้อแปลงใหม่ (ไม่มีใน master)</button>
+        <button type="button" class="btn-primary" onclick="goToPage3()" style="flex: 1 1 260px; max-width: 380px;">📋 ดูรายการที่สำรวจแล้ว (<span id="surveyCountBtn">0</span>) →</button>
+      </div>
+    </div>
+    </div><!-- /#page1 -->
+
+    <!-- ========== หน้า 2: บันทึกผลเมื่อถึงหน้างาน & ถ่ายรูปยืนยัน ========== -->
+    <div id="page2" class="page-view page-hidden">
+    <div class="card">
+      <div class="step2-header">
+        <button type="button" class="btn-outline" onclick="goToPage1(true)">⬅️ กลับไปหน้าแผนที่ (ขั้นที่ 1)</button>
+        <div class="step-title" style="margin-bottom:0;">ขั้นที่ 2: บันทึกผลเมื่อถึงหน้างาน &amp; ถ่ายรูปยืนยัน</div>
+      </div>
+      <div id="step2SelectedSummary" class="selected-summary-bar"></div>
+
+      <div id="newTransformerBox" class="edit-box" style="margin-top: 0; margin-bottom: 14px; background: #fff7ed; border-color: #ea580c;">
+        <strong style="color: #9a3412;">🆕 บันทึกข้อมูลหม้อแปลงที่สำรวจพบใหม่ (ไม่มีในฐานข้อมูล master)</strong>
+        <div class="small" style="margin-bottom: 10px;">กรอกรหัส PEA No (ถ้าป้ายจาง/ไม่ทราบรหัส สามารถเว้นว่างเพื่อให้ระบบสร้างรหัสชั่วคราวได้) และรายละเอียดที่พบหน้างาน สามารถพิมพ์แก้ไขพิกัด Latitude / Longitude เองได้</div>
+        <div class="row">
+          <div class="col">
+            <label for="newPeaNoInput">รหัส PEA No ที่พบหน้างาน</label>
+            <input type="text" id="newPeaNoInput" placeholder="เช่น TR23-009999 (เว้นว่างได้ถ้าไม่ทราบ)" />
+          </div>
+          <div class="col">
+            <label for="newOfficeInput">การไฟฟ้าเจ้าของพื้นที่ (กฟฟ.)</label>
+            <input type="text" id="newOfficeInput" value="กฟส.บรบือ" placeholder="เช่น กฟส.บรบือ" />
+          </div>
+        </div>
+        <div class="row" style="margin-top: 10px;">
+          <div class="col">
+            <label for="newNameInput">สถานที่ติดตั้ง *</label>
+            <input type="text" id="newNameInput" placeholder="ระบุชื่อบ้าน/จุดติดตั้งที่พบจริง" />
+          </div>
+          <div class="col">
+            <label for="newKvaInput">ขนาด (kVA)</label>
+            <input type="text" id="newKvaInput" placeholder="เช่น 50, 100, 160" />
+          </div>
+          <div class="col">
+            <label for="newPhaseInput">จำนวนเฟส</label>
+            <select id="newPhaseInput">
+              <option value="3">3 เฟส</option>
+              <option value="1">1 เฟส</option>
+              <option value="-">ไม่ระบุ</option>
+            </select>
+          </div>
+        </div>
+        <div class="row" style="margin-top: 10px; align-items: flex-end;">
+          <div class="col">
+            <label for="newLatInput">พิกัด Latitude (แก้ไขเองได้)</label>
+            <input type="number" step="any" id="newLatInput" placeholder="เช่น 16.031520" />
+          </div>
+          <div class="col">
+            <label for="newLngInput">พิกัด Longitude (แก้ไขเองได้)</label>
+            <input type="number" step="any" id="newLngInput" placeholder="เช่น 103.058210" />
+          </div>
+          <div>
+            <button type="button" class="btn-warn" onclick="applyActualGpsToNewTransformer()">ใช้พิกัด GPS ปัจจุบันใส่ช่องนี้</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="row" style="align-items: flex-end;">
+        <div class="col">
+          <label>ตำแหน่ง GPS จริง ณ จุดสำรวจ</label>
+          <div id="gpsStatus" class="meta">ยังไม่ได้ดึงตำแหน่ง GPS</div>
+        </div>
+        <div>
+          <button class="btn-blue" onclick="captureGPS()">📍 ดึงพิกัด GPS จริง</button>
+        </div>
+      </div>
+
+      <div id="actualCoordBox" class="row" style="margin-top: 10px; align-items: flex-end; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px;">
+        <div class="col">
+          <label for="actualLatInput">พิกัด Latitude ที่วัดได้จริง (กรอก/แก้ไขในคอมได้)</label>
+          <input type="number" step="any" id="actualLatInput" placeholder="เช่น 16.031520" />
+        </div>
+        <div class="col">
+          <label for="actualLngInput">พิกัด Longitude ที่วัดได้จริง (กรอก/แก้ไขในคอมได้)</label>
+          <input type="number" step="any" id="actualLngInput" placeholder="เช่น 103.058210" />
+        </div>
+        <div class="row" style="gap: 6px;">
+          <button type="button" class="btn-outline btn-sm" onclick="applyActualGpsToActualInputs()">ดึง GPS ลงช่องนี้</button>
+          <button type="button" class="btn-outline btn-sm" onclick="clearActualCoordInputs()">ล้างพิกัด</button>
+        </div>
+      </div>
+
+      <div style="margin-top: 12px;">
+        <label for="matchStatus">ผลการตรวจสอบเทียบกับฐานข้อมูล</label>
+        <select id="matchStatus" onchange="toggleCorrectionSection()">
+          <option value="ตรงตามระบบ">✅ ตรงตามระบบทั้งหมด (พิกัดและข้อมูลอุปกรณ์ถูกต้อง)</option>
+          <option value="ไม่ตรงตามระบบ - บันทึกแก้ไข">⚠️ ไม่ตรงตามระบบ / เพิ่มพิกัดใหม่ (เปิดฟอร์มบันทึกข้อมูลแก้ไข)</option>
+        </select>
+      </div>
+
+      <div id="correctionBox" class="edit-box">
+        <strong style="color: #92400e;">📝 บันทึกข้อมูลแก้ไขตามที่สำรวจพบจริง</strong>
+        <div class="small" style="margin-bottom: 10px;">เลือกรายการที่คลาดเคลื่อนและกรอกค่าที่ถูกต้องเพื่อนำไปอัปเดตฐานข้อมูล</div>
+
+        <label>สิ่งที่พบว่าไม่ตรงกับระบบ:</label>
+        <div class="check-group">
+          <label class="check-pill"><input type="checkbox" name="issueType" value="PEA ไม่ตรง" onchange="toggleCorrectedPeaInput()" /> PEA ไม่ตรง</label>
+          <label class="check-pill"><input type="checkbox" name="issueType" value="พิกัดคลาดเคลื่อน/เพิ่มพิกัดใหม่" /> พิกัดคลาดเคลื่อน / เพิ่มพิกัดใหม่</label>
+          <label class="check-pill"><input type="checkbox" name="issueType" value="ขนาด kVA ไม่ตรง" /> ขนาด kVA ไม่ตรง</label>
+          <label class="check-pill"><input type="checkbox" name="issueType" value="สถานที่ติดตั้งไม่ตรง" /> สถานที่ติดตั้งไม่ตรง</label>
+          <label class="check-pill"><input type="checkbox" name="issueType" value="ไม่พบหม้อแปลง" /> ไม่พบหม้อแปลงหน้างาน</label>
+        </div>
+        <div id="correctedPeaWrap" style="display:none; margin-bottom: 10px;">
+          <label for="correctedPea">รหัส PEA No ที่ถูกต้อง</label>
+          <input type="text" id="correctedPea" placeholder="เช่น TR23-009999" />
+        </div>
+
+        <div class="row">
+          <div class="col">
+            <label for="correctedName">สถานที่ติดตั้งที่ถูกต้อง</label>
+            <input type="text" id="correctedName" placeholder="ระบุสถานที่ติดตั้งที่พบจริง" />
+          </div>
+          <div class="col">
+            <label for="correctedKva">ขนาด kVA ที่พบจริง</label>
+            <input type="text" id="correctedKva" placeholder="เช่น 100" />
+          </div>
+        </div>
+
+        <div class="row" style="margin-top: 10px; align-items: flex-end;">
+          <div class="col">
+            <label for="correctedLat">พิกัด Latitude ใหม่</label>
+            <input type="number" step="any" id="correctedLat" placeholder="เช่น 16.031520" />
+          </div>
+          <div class="col">
+            <label for="correctedLng">พิกัด Longitude ใหม่</label>
+            <input type="number" step="any" id="correctedLng" placeholder="เช่น 103.058210" />
+          </div>
+          <div>
+            <button type="button" class="btn-warn" onclick="applyActualGpsToCorrection()">ใช้พิกัด GPS ปัจจุบันแทนที่</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top: 12px;">
+        <label for="remark">หมายเหตุหน้างานเพิ่มเติม</label>
+        <textarea id="remark" rows="2" placeholder="ระบุรายละเอียดเพิ่มเติม เช่น ย้ายเสาข้ามฝั่งถนน, ป้ายรหัสจาง..."></textarea>
+      </div>
+
+      <div style="margin-top: 12px;">
+        <label>รูปภาพยืนยันหน้างาน (ถ่ายใหม่ หรือเลือกรูปจากเครื่อง — อัปโหลดเข้า Google Drive อัตโนมัติ)</label>
+        <div class="row" style="gap: 8px; margin-bottom: 6px;">
+          <button type="button" class="btn-blue" onclick="triggerPhotoCapture('photoCameraInput')">📷 ถ่ายรูปหน้างาน</button>
+          <button type="button" class="btn-outline" onclick="triggerPhotoCapture('photoGalleryInput')">🖼️ เลือกรูปจากเครื่อง</button>
+        </div>
+        <input type="file" id="photoCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoChange(event)" />
+        <input type="file" id="photoGalleryInput" accept="image/*" style="display:none;" onchange="handlePhotoChange(event)" />
+        <div id="photoSourceNote" class="small">ยังไม่ได้เลือกรูปภาพ</div>
+        <img id="photoPreview" class="preview-img" alt="ตัวอย่างรูปถ่ายหน้างาน" />
+      </div>
+
+      <div class="row" style="margin-top: 14px;">
+        <button class="btn-success" onclick="saveSurveyRecord()">💾 บันทึกผลการสำรวจ &amp; กลับหน้าแผนที่</button>
+        <button class="btn-outline" onclick="clearForm()">ล้างฟอร์ม</button>
+      </div>
+    </div>
+
+    </div><!-- /#page2 -->
+
+    <!-- ========== หน้า 3: รายการที่สำรวจแล้ว ========== -->
+    <div id="page3" class="page-view page-hidden">
+      <div class="card">
+        <div class="step2-header">
+          <button type="button" class="btn-outline" onclick="goToPage1(true)">⬅️ กลับไปหน้าแผนที่ (ขั้นที่ 1)</button>
+          <div class="step-title" style="margin-bottom:0;">หน้า 3: รายการที่สำรวจแล้ว (<span id="surveyCount">0</span>)</div>
+        </div>
+        <div class="admin-box">
+          <div class="row" style="align-items: center; justify-content: space-between;">
+            <div>
+              <strong>🔐 สิทธิ์การลบข้อมูล:</strong>
+              <span id="deletePermBadge" class="badge b-error">ล็อกอยู่ (ต้องยืนยันรหัสผู้ดูแล)</span>
+              <div class="small" style="margin-top:2px;">กำหนดรหัส PIN ผู้ดูแล (ค่าเริ่มต้น: <code>1234</code>) เพื่อป้องกันการกดลบข้อมูลโดยไม่ได้ตั้งใจ</div>
+            </div>
+            <div class="row" style="gap:6px; align-items:center;">
+              <input type="password" id="adminPinInput" placeholder="รหัส PIN ผู้ดูแล" style="width:140px; padding:7px 10px;" />
+              <button type="button" id="togglePermBtn" class="btn-primary btn-sm" onclick="toggleDeletePermission()">ปลดล็อกสิทธิ์ลบ</button>
+              <button type="button" class="btn-outline btn-sm" onclick="changeAdminPin()">ตั้งรหัส PIN ใหม่</button>
+            </div>
+          </div>
+        </div>
+        <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 10px; gap:8px;">
+          <div class="row" style="gap:8px; align-items:center;">
+            <label class="check-pill" style="margin:0; border-color:#cbd5e1;">
+              <input type="checkbox" id="selectAllSurveys" onchange="toggleSelectAllSurveys(this.checked)" />
+              <span>เลือกทั้งหมด</span>
+            </label>
+            <div id="queueSummary" class="small">รอซิงก์: 0 | ซิงก์แล้ว: 0 | ผิดพลาด: 0</div>
+          </div>
+          <div class="row" style="gap:6px;">
+            <button type="button" class="btn-warn btn-sm" onclick="deleteSelectedSurveys()">🗑️ ลบรายการที่เลือก (<span id="selectedSurveyCount">0</span>)</button>
+            <button type="button" class="btn-danger btn-sm" onclick="clearAllSurvey()">ล้างทั้งหมด</button>
+          </div>
+        </div>
+        <div id="surveyList"></div>
+      </div>
+    </div><!-- /#page3 -->
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // สามารถใส่ลิงก์ Web App เริ่มต้นได้ที่นี่ เพื่อให้ผู้สำรวจเปิดลิงก์แล้วใช้งานได้ทันที
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbz3jrEzNi3toDgb2Qtg5OdJBx46RwxRyrA6BET9GKDgup9HLu3Lt9nK7SESuix7ucNWOA/exec";
+    const STORAGE_GAS_URL_KEY = "pea_gas_webapp_url_v2";
+
+    const DB_NAME = "PEATransformerSurveyDB_v1";
+    const DB_VERSION = 1;
+    const STORE_MASTER = "master_transformers";
+    const STORE_META = "app_meta";
+    const STORE_QUEUE = "survey_queue";
+
+    let masterList = [];
+    let surveyList = [];
+    let currentGPS = null;
+    let isNewUnlistedMode = false;
+    let currentPhotoBase64 = "";
+    let isSyncingQueue = false;
+    let isPullingRemote = false;
+    let realtimeTimer = null;
+    let autoRealtimeEnabled = true;
+    let remoteSurveys = [];
+    let deletedSurveyIds = new Set();
+    const STORAGE_ADMIN_PIN_KEY = "pea_survey_admin_pin_v1";
+    const DEFAULT_ADMIN_PIN = "1234";
+    let deleteUnlocked = false;
+    let selectedSurveyIds = new Set();
+
+    let map = null;
+    let markersLayer = null;
+    let userGpsMarker = null;
+    let userGpsAccuracyCircle = null;
+    let markerById = {};
+
+    // ป้องกัน HTML Injection / การแสดงผลเพี้ยนจากอักขระพิเศษ
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // ตรวจสอบความปลอดภัยของ URL ก่อนนำไปใส่ใน href
+    function isSafeHttpUrl(url) {
+      try {
+        const u = new URL(String(url || ""));
+        return u.protocol === "https:" || u.protocol === "http:";
+      } catch {
+        return false;
+      }
+    }
+
+    function hasValidCoords(obj) {
+      return obj && typeof obj.lat === "number" && !Number.isNaN(obj.lat) &&
+                    typeof obj.lng === "number" && !Number.isNaN(obj.lng);
+    }
+
+    function getGasUrl() {
+      return (localStorage.getItem(STORAGE_GAS_URL_KEY) || DEFAULT_GAS_URL || "").trim();
+    }
+
+    function saveGasUrl() {
+      const val = document.getElementById("gasUrlInput").value.trim();
+      if (!val || !val.startsWith("https://script.google.com/")) {
+        return alert("กรุณาวางลิงก์ Web App URL ที่ขึ้นต้นด้วย https://script.google.com/ ให้ถูกต้อง");
+      }
+      localStorage.setItem(STORAGE_GAS_URL_KEY, val);
+      alert("บันทึก Web App URL เรียบร้อยแล้ว กำลังดึงฐานข้อมูล...");
+      pullMasterFromSheet();
+    }
+
+    function initMap() {
+      if (!window.L) return;
+      map = L.map("map").setView([16.035, 103.115], 12);
+
+      // ชั้นแผนที่หลัก (Google Maps) และชั้นแผนที่สำรอง (OpenStreetMap)
+      const googleStreets = L.tileLayer("https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", {
+        maxZoom: 20,
+        attribution: "Google Maps"
+      });
+      const osmFallback = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors"
+      });
+
+      googleStreets.addTo(map);
+      let switchedToFallback = false;
+      googleStreets.on("tileerror", () => {
+        if (!switchedToFallback) {
+          switchedToFallback = true;
+          map.removeLayer(googleStreets);
+          osmFallback.addTo(map);
+        }
+      });
+
+      L.control.layers({
+        "Google Maps": googleStreets,
+        "OpenStreetMap (สำรอง)": osmFallback
+      }).addTo(map);
+
+      markersLayer = L.layerGroup().addTo(map);
+    }
+
+    function extractRecordTimestampMs_(rec) {
+      if (!rec) return 0;
+
+      // 1) ดึง epoch milliseconds จาก surveyId รูปแบบ SV-<timestamp>-XXXX เป็นอันดับแรก (แม่นยำ 100% ไม่เพี้ยนเรื่อง DD/MM vs MM/DD)
+      const sid = String(rec.surveyId || "").trim();
+      const svMatch = sid.match(/^SV-(\d{10,15})(?:-|$)/i);
+      if (svMatch) {
+        const ms = Number(svMatch[1]);
+        if (Number.isFinite(ms) && ms > 0) return ms;
+      }
+
+      // 2) แปลง timestamp รูปแบบไทย/สากล DD/MM/YYYY HH:mm:ss ก่อน Date.parse (ป้องกัน Date.parse สลับวันกับเดือน)
+      const ts = String(rec.timestamp || "").trim();
+      if (ts) {
+        const thMatch = ts.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+        if (thMatch) {
+          const day = parseInt(thMatch[1], 10);
+          const month = parseInt(thMatch[2], 10) - 1;
+          let year = parseInt(thMatch[3], 10);
+          if (year > 2400) year -= 543;
+          const hour = thMatch[4] ? parseInt(thMatch[4], 10) : 0;
+          const minute = thMatch[5] ? parseInt(thMatch[5], 10) : 0;
+          const second = thMatch[6] ? parseInt(thMatch[6], 10) : 0;
+          const dt = new Date(year, month, day, hour, minute, second).getTime();
+          if (Number.isFinite(dt) && dt > 0) return dt;
+        }
+        const parsedIso = Date.parse(ts);
+        if (Number.isFinite(parsedIso) && parsedIso > 0) return parsedIso;
+      }
+
+      // 3) ใช้ค่า createdAt ที่ติดมากับออบเจ็กต์เป็นตัวสำรองสุดท้าย
+      const direct = Number(rec.createdAt);
+      if (Number.isFinite(direct) && direct > 0) return direct;
+      return 0;
+    }
+
+    function getCombinedSurveyRecords() {
+      const mapById = new Map();
+      (remoteSurveys || []).forEach((r, idx) => {
+        const id = String(r?.surveyId || "").trim();
+        if (!id || deletedSurveyIds.has(id)) return;
+        const tsMs = extractRecordTimestampMs_(r);
+        mapById.set(id, { ...r, createdAt: tsMs, _orderIdx: idx, _source: "remote" });
+      });
+      (surveyList || []).forEach((r, idx) => {
+        const id = String(r?.surveyId || "").trim();
+        if (!id || deletedSurveyIds.has(id)) return;
+        const prev = mapById.get(id);
+        const tsMs = extractRecordTimestampMs_(r) || (prev ? prev.createdAt : 0);
+        mapById.set(id, {
+          ...(prev || {}),
+          ...r,
+          createdAt: tsMs,
+          _orderIdx: prev ? prev._orderIdx : (1000000 + idx),
+          _source: "local"
+        });
+      });
+      const list = Array.from(mapById.values());
+      list.sort((a, b) => {
+        const diff = (b.createdAt || 0) - (a.createdAt || 0);
+        if (diff !== 0) return diff;
+        const idxDiff = (b._orderIdx || 0) - (a._orderIdx || 0);
+        if (idxDiff !== 0) return idxDiff;
+        return String(b.surveyId || "").localeCompare(String(a.surveyId || ""));
+      });
+      return list;
+    }
+
+    function getTransformerSurveyState(transformerId) {
+      const targetId = String(transformerId || "").trim();
+      const combined = getCombinedSurveyRecords();
+      const records = combined.filter(r => String(r.transformerId || "").trim() === targetId);
+      if (!records.length) return { state: "unvisited", count: 0, latest: null };
+      const latest = records[0];
+      const hasMismatch = records.some(r => String(r.matchStatus || "").trim().startsWith("ไม่ตรง"));
+      return {
+        state: hasMismatch ? "mismatch" : "ok",
+        count: records.length,
+        latest
+      };
+    }
+
+    function getMarkerStyle(state, isSelected) {
+      const colorMap = {
+        unvisited: "#2563eb",
+        ok: "#16a34a",
+        mismatch: "#dc2626"
+      };
+      return {
+        radius: isSelected ? 11 : 7,
+        fillColor: colorMap[state] || "#2563eb",
+        color: isSelected ? "#0f172a" : "#ffffff",
+        weight: isSelected ? 3 : 1.5,
+        opacity: 1,
+        fillOpacity: 0.9
+      };
+    }
+
+    function getStateBadgeHTML(stateInfo, hasCoords) {
+      let badge = "";
+      if (stateInfo.state === "unvisited") {
+        badge = `<span class="badge b-unvisited">ยังไม่สำรวจ</span>`;
+      } else if (stateInfo.state === "mismatch") {
+        badge = `<span class="badge b-diff">สำรวจแล้ว: พบจุดแก้ไข (${escapeHtml(stateInfo.count)} ครั้ง)</span>`;
+      } else {
+        badge = `<span class="badge b-ok">สำรวจแล้ว: ตรงระบบ (${escapeHtml(stateInfo.count)} ครั้ง)</span>`;
+      }
+      if (!hasCoords) {
+        badge += ` <span class="badge b-nocoord">ไม่มีพิกัดเดิม</span>`;
+      }
+      return badge;
+    }
+
+    function openSurveyDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_MASTER)) db.createObjectStore(STORE_MASTER, { keyPath: "id" });
+          if (!db.objectStoreNames.contains(STORE_META)) db.createObjectStore(STORE_META, { keyPath: "key" });
+          if (!db.objectStoreNames.contains(STORE_QUEUE)) {
+            const qStore = db.createObjectStore(STORE_QUEUE, { keyPath: "surveyId" });
+            qStore.createIndex("syncStatus", "syncStatus", { unique: false });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveMasterToDB(list, updatedAtText) {
+      const db = await openSurveyDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction([STORE_MASTER, STORE_META], "readwrite");
+        const mStore = tx.objectStore(STORE_MASTER);
+        const metaStore = tx.objectStore(STORE_META);
+        mStore.clear();
+        for (const item of list) mStore.put(item);
+        metaStore.put({ key: "masterLastPull", value: updatedAtText || new Date().toLocaleString("th-TH") });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getMasterFromDB() {
+      const db = await openSurveyDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction([STORE_MASTER, STORE_META], "readonly");
+        const mReq = tx.objectStore(STORE_MASTER).getAll();
+        const metaReq = tx.objectStore(STORE_META).get("masterLastPull");
+        tx.oncomplete = () => {
+          resolve({
+            items: mReq.result || [],
+            lastPull: metaReq.result ? metaReq.result.value : null
+          });
+        };
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function putQueueItem(item) {
+      const db = await openSurveyDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_QUEUE, "readwrite");
+        tx.objectStore(STORE_QUEUE).put(item);
+        tx.oncomplete = () => resolve(item);
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getAllQueueFromDB() {
+      const db = await openSurveyDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_QUEUE, "readonly");
+        const req = tx.objectStore(STORE_QUEUE).getAll();
+        req.onsuccess = () => {
+          const rows = req.result || [];
+          rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          resolve(rows);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function clearQueueDB() {
+      const db = await openSurveyDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_QUEUE, "readwrite");
+        tx.objectStore(STORE_QUEUE).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function deleteQueueItemsDB(surveyIds) {
+      const ids = Array.isArray(surveyIds) ? surveyIds : [surveyIds];
+      if (!ids.length) return;
+      const db = await openSurveyDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_QUEUE, "readwrite");
+        const store = tx.objectStore(STORE_QUEUE);
+        for (const id of ids) store.delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function getAdminPin() {
+      return localStorage.getItem(STORAGE_ADMIN_PIN_KEY) || DEFAULT_ADMIN_PIN;
+    }
+
+    function updateDeletePermissionUI() {
+      const badge = document.getElementById("deletePermBadge");
+      const btn = document.getElementById("togglePermBtn");
+      if (!badge || !btn) return;
+      if (deleteUnlocked) {
+        badge.className = "badge b-ok";
+        badge.textContent = "ปลดล็อกแล้ว (ลบได้)";
+        btn.textContent = "ล็อกสิทธิ์ลบ";
+      } else {
+        badge.className = "badge b-error";
+        badge.textContent = "ล็อกอยู่ (ต้องยืนยันรหัสผู้ดูแล)";
+        btn.textContent = "ปลดล็อกสิทธิ์ลบ";
+      }
+    }
+
+    function toggleDeletePermission() {
+      if (deleteUnlocked) {
+        deleteUnlocked = false;
+        document.getElementById("adminPinInput").value = "";
+        updateDeletePermissionUI();
+        return;
+      }
+      const pin = (document.getElementById("adminPinInput").value || "").trim();
+      if (pin !== getAdminPin()) {
+        return alert("รหัส PIN ผู้ดูแลไม่ถูกต้อง");
+      }
+      deleteUnlocked = true;
+      updateDeletePermissionUI();
+    }
+
+    function changeAdminPin() {
+      if (!deleteUnlocked) {
+        return alert("กรุณาปลดล็อกสิทธิ์ผู้ดูแลก่อนเปลี่ยนรหัส PIN");
+      }
+      const nextPin = prompt("กรอกรหัส PIN ผู้ดูแลใหม่ (อย่างน้อย 4 ตัวอักษร):", "");
+      if (nextPin === null) return;
+      const trimmed = nextPin.trim();
+      if (trimmed.length < 4) {
+        return alert("รหัส PIN ต้องมีอย่างน้อย 4 ตัวอักษร");
+      }
+      localStorage.setItem(STORAGE_ADMIN_PIN_KEY, trimmed);
+      alert("บันทึกรหัส PIN ผู้ดูแลใหม่เรียบร้อยแล้ว");
+    }
+
+    function ensureDeletePermission() {
+      if (deleteUnlocked) return true;
+      const entered = prompt("กรุณากรอกรหัส PIN ผู้ดูแลเพื่อยืนยันสิทธิ์การลบข้อมูล:");
+      if (entered === null) return false;
+      if (entered.trim() !== getAdminPin()) {
+        alert("ไม่มีสิทธิ์ลบข้อมูล: รหัส PIN ไม่ถูกต้อง");
+        return false;
+      }
+      deleteUnlocked = true;
+      updateDeletePermissionUI();
+      return true;
+    }
+
+    function toggleSurveySelection(surveyId, checked) {
+      if (checked) selectedSurveyIds.add(surveyId);
+      else selectedSurveyIds.delete(surveyId);
+      updateSelectedSurveyCount();
+    }
+
+    function toggleSelectAllSurveys(checked) {
+      const combined = getCombinedSurveyRecords();
+      selectedSurveyIds.clear();
+      if (checked) {
+        for (const r of combined) {
+          if (r && r.surveyId) selectedSurveyIds.add(r.surveyId);
+        }
+      }
+      renderSurveyList();
+    }
+
+    function updateSelectedSurveyCount() {
+      const el = document.getElementById("selectedSurveyCount");
+      if (el) el.textContent = selectedSurveyIds.size;
+      const allBox = document.getElementById("selectAllSurveys");
+      const combined = getCombinedSurveyRecords();
+      if (allBox) {
+        allBox.checked = combined.length > 0 && combined.every(r => selectedSurveyIds.has(r.surveyId));
+      }
+    }
+
+    function updateNetworkBadge() {
+      const online = navigator.onLine;
+      document.getElementById("netDot").className = "dot " + (online ? "dot-on" : "dot-off");
+      document.getElementById("netText").textContent = online ? "ออนไลน์ (พร้อมซิงก์)" : "ออฟไลน์ (ใช้ข้อมูลในเครื่อง)";
+    }
+
+    function setMasterMetaText(text) {
+      document.getElementById("masterMeta").textContent = text;
+    }
+
+
+    function toggleAutoRealtime(enabled) {
+      autoRealtimeEnabled = !!enabled;
+      if (autoRealtimeEnabled) {
+        startRealtimeLoop();
+        pullRemoteState(true);
+      } else {
+        stopRealtimeLoop();
+        document.getElementById("syncProgressBox").textContent = "ปิดการอัปเดตเรียลไทม์อัตโนมัติแล้ว";
+      }
+    }
+
+    function startRealtimeLoop() {
+      stopRealtimeLoop();
+      realtimeTimer = setInterval(() => {
+        if (!autoRealtimeEnabled || !navigator.onLine || document.hidden) return;
+        pullRemoteState(true);
+        if (surveyList.some(x => x.syncStatus === "pending" || x.syncStatus === "error")) {
+          syncPendingQueue();
+        }
+      }, 8000);
+    }
+
+    function stopRealtimeLoop() {
+      if (realtimeTimer) {
+        clearInterval(realtimeTimer);
+        realtimeTimer = null;
+      }
+    }
+
+    async function pullRemoteState(silent = false) {
+      const gasUrl = getGasUrl();
+      if (!gasUrl || !navigator.onLine || isPullingRemote) return;
+      isPullingRemote = true;
+      const progressBox = document.getElementById("syncProgressBox");
+      try {
+        const res = await fetch(`${gasUrl}?action=sync&_t=${Date.now()}`, { cache: "no-store", redirect: "follow" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "ดึงข้อมูลไม่สำเร็จ");
+
+        let changed = false;
+        if (Array.isArray(data.master)) {
+          masterList = data.master;
+          populateKvaFilter();
+          await saveMasterToDB(masterList, new Date().toLocaleString("th-TH"));
+          changed = true;
+        }
+        if (Array.isArray(data.deletedSurveyIds)) {
+          deletedSurveyIds = new Set(
+            data.deletedSurveyIds.map(v => String(v || "").trim()).filter(Boolean)
+          );
+          const staleLocalIds = (surveyList || [])
+            .map(r => String(r?.surveyId || "").trim())
+            .filter(id => id && deletedSurveyIds.has(id));
+          if (staleLocalIds.length > 0) {
+            await deleteQueueItemsDB(staleLocalIds);
+            surveyList = await getAllQueueFromDB();
+            for (const id of staleLocalIds) selectedSurveyIds.delete(id);
+            changed = true;
+          }
+        }
+        if (Array.isArray(data.surveys)) {
+          remoteSurveys = data.surveys
+            .map(s => ({
+              ...s,
+              surveyId: String(s.surveyId || "").trim(),
+              transformerId: String(s.transformerId || "").trim(),
+              createdAt: extractRecordTimestampMs_(s),
+              syncStatus: s.syncStatus || "synced"
+            }))
+            .filter(s => s.surveyId && !deletedSurveyIds.has(s.surveyId));
+          changed = true;
+        }
+        if (changed) {
+          const selectedId = document.getElementById("transformerSelect").value;
+          renderTransformerSelect(selectedId);
+          renderMapMarkers();
+          renderSurveyList();
+        }
+        if (progressBox) {
+          progressBox.textContent = `เรียลไทม์ล่าสุด ${new Date().toLocaleTimeString("th-TH")} (ชีต: ${remoteSurveys.length} | รวม: ${getCombinedSurveyRecords().length} รายการ)`;
+        }
+      } catch (err) {
+        if (progressBox) {
+          progressBox.textContent = `อัปเดตเรียลไทม์ไม่สำเร็จ: ${err.message} (ตรวจว่า Deploy Code.gs เป็น New version และ Who has access: Anyone)`;
+        }
+      } finally {
+        isPullingRemote = false;
+      }
+    }
+
+    async function pullMasterFromSheet() {
+      const gasUrl = getGasUrl();
+      if (!gasUrl) {
+        return alert("กรุณาวาง Google Apps Script Web App URL ในช่องด้านบนแล้วกด 'บันทึก URL' ก่อนครับ");
+      }
+      if (!navigator.onLine) {
+        return alert("ไม่มีอินเทอร์เน็ต — ระบบจะใช้รายการหม้อแปลงที่บันทึกไว้ในเครื่องแทน");
+      }
+      const btn = document.getElementById("pullMasterBtn");
+      btn.disabled = true;
+      setMasterMetaText("กำลังดึงรายการหม้อแปลงจาก Google Sheets...");
+      try {
+        const res = await fetch(`${gasUrl}?action=master&_t=${Date.now()}`, { cache: "no-store", redirect: "follow" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "ดึงข้อมูลไม่สำเร็จ");
+        masterList = Array.isArray(data.items) ? data.items : [];
+        populateKvaFilter();
+        const timeText = new Date().toLocaleString("th-TH");
+        await saveMasterToDB(masterList, timeText);
+        applyFilterAndRefresh(true);
+        setMasterMetaText(`อัปเดตล่าสุด: ${timeText} (${masterList.length} รายการ)`);
+      } catch (err) {
+        setMasterMetaText(`ดึงข้อมูลไม่สำเร็จ: ${err.message}`);
+        alert(`ดึงข้อมูลไม่สำเร็จ: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function populateKvaFilter() {
+      const sel = document.getElementById("filterKvaSelect");
+      if (!sel) return;
+      const prev = sel.value || "all";
+      const kvaSet = new Set();
+      for (const item of masterList) {
+        const raw = String(item.kva ?? "").trim();
+        if (raw && raw !== "-") kvaSet.add(raw);
+      }
+      const sorted = Array.from(kvaSet).sort((a, b) => {
+        const na = parseFloat(a);
+        const nb = parseFloat(b);
+        if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+        return a.localeCompare(b, "th");
+      });
+      sel.innerHTML = `<option value="all">ทุกขนาด kVA</option>` +
+        sorted.map(k => `<option value="${escapeHtml(k)}">${escapeHtml(k)} kVA</option>`).join("");
+      if (prev === "all" || sorted.includes(prev)) {
+        sel.value = prev;
+      } else {
+        sel.value = "all";
+      }
+    }
+
+    function getFilteredMasterList() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const filterVal = document.getElementById("filterStatusSelect").value;
+      const kvaEl = document.getElementById("filterKvaSelect");
+      const kvaVal = kvaEl ? kvaEl.value : "all";
+      return masterList.filter(item => {
+        const idStr = String(item.id || "").toLowerCase();
+        const nameStr = String(item.name || "").toLowerCase();
+        const matchText = idStr.includes(q) || nameStr.includes(q);
+        if (!matchText) return false;
+        if (kvaVal !== "all" && String(item.kva ?? "").trim() !== kvaVal) return false;
+        const hasCoords = hasValidCoords(item);
+        if (filterVal === "all") return true;
+        if (filterVal === "nocoord") return !hasCoords;
+        const st = getTransformerSurveyState(item.id).state;
+        return st === filterVal;
+      });
+    }
+
+    function renderTransformerSelect(keepSelectedId = null) {
+      const sel = document.getElementById("transformerSelect");
+      const prevId = keepSelectedId || sel.value;
+      const filtered = getFilteredMasterList();
+      document.getElementById("masterCount").textContent = filtered.length;
+
+      sel.innerHTML = filtered.length
+        ? filtered.map(item => {
+            const st = getTransformerSurveyState(item.id).state;
+            const hasCoords = hasValidCoords(item);
+            const icon = !hasCoords ? "⚪" : (st === "unvisited" ? "🔵" : (st === "mismatch" ? "🔴" : "🟢"));
+            return `<option value="${escapeHtml(item.id)}">${icon} ${escapeHtml(item.id)} — ${escapeHtml(item.name)} (${escapeHtml(item.kva)} kVA)</option>`;
+          }).join("")
+        : `<option value="">-- ไม่พบข้อมูลตามตัวกรอง --</option>`;
+
+      if (prevId && filtered.some(x => x.id === prevId)) {
+        sel.value = prevId;
+      }
+      onSelectTransformer(false);
+    }
+
+    function renderMapMarkers() {
+      if (!map || !markersLayer) return;
+      markersLayer.clearLayers();
+      markerById = {};
+
+      const selectedId = document.getElementById("transformerSelect").value;
+      const filtered = getFilteredMasterList().filter(item => hasValidCoords(item));
+
+      const toRender = filtered;
+      document.getElementById("mapLimitNote").textContent =
+        filtered.length > 0 ? `(แสดงครบ ${filtered.length} จุดที่กรอง)` : "";
+
+      const bounds = [];
+      for (const item of toRender) {
+        const stInfo = getTransformerSurveyState(item.id);
+        const isSelected = item.id === selectedId;
+        const marker = L.circleMarker([item.lat, item.lng], getMarkerStyle(stInfo.state, isSelected));
+
+        const statusLabel = stInfo.state === "unvisited"
+          ? "ยังไม่สำรวจ"
+          : (stInfo.state === "mismatch" ? "สำรวจแล้ว (พบจุดแก้ไข)" : "สำรวจแล้ว (ตรงตามระบบ)");
+
+        const popupDiv = document.createElement("div");
+        popupDiv.style.minWidth = "210px";
+        const surveyTimeLine = (stInfo.state !== "unvisited" && stInfo.latest?.timestamp)
+          ? `<div style="font-size:0.76rem;color:#475569;margin-top:2px;">สำรวจเมื่อ: ${escapeHtml(stInfo.latest.timestamp)}</div>`
+          : "";
+        popupDiv.innerHTML = `
+          <strong>${escapeHtml(item.id)}</strong> (${escapeHtml(item.kva)} kVA, ${escapeHtml(item.phase || "-")} เฟส)<br/>
+          ${escapeHtml(item.name)}<br/>
+          สถานะ: <b>${escapeHtml(statusLabel)}</b>
+          ${surveyTimeLine}
+        `;
+        const popupBtn = document.createElement("button");
+        popupBtn.type = "button";
+        popupBtn.textContent = "เลือกจุดนี้ → ไปขั้นตอนที่ 2";
+        popupBtn.style.cssText = "margin-top:6px;padding:5px 9px;cursor:pointer;width:100%;";
+        popupBtn.addEventListener("click", () => window.selectFromMap(item.id));
+        popupDiv.appendChild(popupBtn);
+
+        marker.bindPopup(popupDiv, { maxWidth: 290 });
+
+        marker.on("click", () => {
+          document.getElementById("transformerSelect").value = item.id;
+          onSelectTransformer(false);
+        });
+
+        marker.addTo(markersLayer);
+        markerById[item.id] = marker;
+        bounds.push([item.lat, item.lng]);
+      }
+
+      // แสดงหมุดหม้อแปลงที่สำรวจพบใหม่ (ไม่มีใน master) บนแผนที่ด้วยสีส้ม
+      const masterIdSet = new Set(masterList.map(m => String(m.id || "").trim()));
+      const unlistedRecords = getCombinedSurveyRecords().filter(r => !masterIdSet.has(String(r.transformerId || "").trim()));
+      for (const ur of unlistedRecords) {
+        const uCoords = pickBestCoordsForShp_(ur);
+        if (!uCoords) continue;
+        const uMarker = L.circleMarker([uCoords.lat, uCoords.lng], {
+          radius: 8,
+          fillColor: "#ea580c",
+          color: "#ffffff",
+          weight: 2,
+          opacity: 1,
+          fillOpacity: 0.95
+        });
+        uMarker.bindPopup(`
+          <div style="min-width:210px;">
+            <strong>🆕 ${escapeHtml(ur.transformerId)}</strong> (${escapeHtml(ur.correctedKva || ur.sysKva || "-")} kVA)<br/>
+            ${escapeHtml(ur.correctedName || ur.sysName || "-")}<br/>
+            สถานะ: <b>พบใหม่ (ไม่มีใน master)</b>
+            ${ur.timestamp ? `<div style="font-size:0.76rem;color:#475569;margin-top:2px;">สำรวจเมื่อ: ${escapeHtml(ur.timestamp)}</div>` : ""}
+          </div>
+        `, { maxWidth: 290 });
+        uMarker.addTo(markersLayer);
+        bounds.push([uCoords.lat, uCoords.lng]);
+      }
+
+      if (hasValidCoords(currentGPS)) {
+        if (userGpsMarker) map.removeLayer(userGpsMarker);
+        if (userGpsAccuracyCircle) map.removeLayer(userGpsAccuracyCircle);
+        if (typeof currentGPS.accuracy === "number" && currentGPS.accuracy > 0) {
+          userGpsAccuracyCircle = L.circle([currentGPS.lat, currentGPS.lng], {
+            radius: Math.min(currentGPS.accuracy, 500),
+            color: "#7c3aed",
+            weight: 1,
+            fillColor: "#7c3aed",
+            fillOpacity: 0.12
+          }).addTo(map);
+        }
+        userGpsMarker = L.circleMarker([currentGPS.lat, currentGPS.lng], {
+          radius: 9,
+          fillColor: "#7c3aed",
+          color: "#ffffff",
+          weight: 2.5,
+          fillOpacity: 0.95
+        }).bindTooltip(`ตำแหน่ง GPS ผู้สำรวจ (±${escapeHtml(currentGPS.accuracy ?? "-")} ม.)`).addTo(map);
+        bounds.push([currentGPS.lat, currentGPS.lng]);
+      }
+
+      if (bounds.length > 0 && !selectedId) {
+        map.fitBounds(bounds, { padding: [24, 24], maxZoom: 15 });
+      }
+    }
+
+
+    function goToPage1(keepFocus = true) {
+      document.getElementById("page2").classList.add("page-hidden");
+      const p3 = document.getElementById("page3");
+      if (p3) p3.classList.add("page-hidden");
+      document.getElementById("page1").classList.remove("page-hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (map) {
+        setTimeout(() => {
+          map.invalidateSize();
+          if (keepFocus) {
+            const tx = getSelectedTransformer();
+            if (tx && hasValidCoords(tx)) {
+              map.setView([tx.lat, tx.lng], Math.max(map.getZoom(), 15));
+            }
+          }
+        }, 120);
+      }
+    }
+
+    function goToPage2(transformerId = null) {
+      isNewUnlistedMode = false;
+      const newBox = document.getElementById("newTransformerBox");
+      if (newBox) newBox.style.display = "none";
+      const matchWrap = document.getElementById("matchStatus")?.parentElement;
+      if (matchWrap) matchWrap.style.display = "block";
+
+      if (transformerId) {
+        const sel = document.getElementById("transformerSelect");
+        if (sel) sel.value = transformerId;
+      }
+      const tx = getSelectedTransformer();
+      if (!tx) {
+        return alert("กรุณาเลือกรายการหม้อแปลงก่อนไปขั้นตอนที่ 2");
+      }
+      onSelectTransformer(false);
+      updateStep2Summary(tx);
+      document.getElementById("page1").classList.add("page-hidden");
+      const p3 = document.getElementById("page3");
+      if (p3) p3.classList.add("page-hidden");
+      document.getElementById("page2").classList.remove("page-hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (navigator.geolocation) {
+        const gpsEl = document.getElementById("gpsStatus");
+        if (gpsEl && !hasValidCoords(currentGPS)) gpsEl.textContent = "กำลังดึงตำแหน่ง GPS อัตโนมัติ...";
+        requestFreshGPS_(6000, 10000);
+      }
+    }
+
+    function goToNewTransformerSurvey() {
+      isNewUnlistedMode = true;
+      const newBox = document.getElementById("newTransformerBox");
+      if (newBox) newBox.style.display = "block";
+      document.getElementById("correctionBox").style.display = "none";
+      const matchWrap = document.getElementById("matchStatus")?.parentElement;
+      if (matchWrap) matchWrap.style.display = "none";
+
+      document.getElementById("newPeaNoInput").value = "";
+      document.getElementById("newNameInput").value = "";
+      document.getElementById("newKvaInput").value = "";
+      document.getElementById("newPhaseInput").value = "3";
+      document.getElementById("newLatInput").value = hasValidCoords(currentGPS) ? currentGPS.lat : "";
+      document.getElementById("newLngInput").value = hasValidCoords(currentGPS) ? currentGPS.lng : "";
+
+      const sumBox = document.getElementById("step2SelectedSummary");
+      if (sumBox) {
+        sumBox.innerHTML = `
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+            <strong>🆕 หม้อแปลงพบใหม่ (ไม่อยู่ในฐานข้อมูล master)</strong>
+            <span class="badge b-diff">เพิ่มจุดใหม่หน้างาน</span>
+          </div>
+          <div class="meta">ระบบจะดึงพิกัด GPS ปัจจุบันใส่ให้อัตโนมัติ และคุณสามารถพิมพ์แก้ไขค่า Latitude / Longitude เองได้ในฟอร์มด้านล่าง</div>
+        `;
+      }
+
+      document.getElementById("page1").classList.add("page-hidden");
+      const p3 = document.getElementById("page3");
+      if (p3) p3.classList.add("page-hidden");
+      document.getElementById("page2").classList.remove("page-hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+
+      if (!hasValidCoords(currentGPS) && navigator.geolocation) {
+        captureGPS();
+      }
+    }
+
+    function applyActualGpsToNewTransformer() {
+      if (!currentGPS) return alert("กรุณากดปุ่ม 'ดึงพิกัด GPS จริง' ก่อนครับ");
+      document.getElementById("newLatInput").value = currentGPS.lat;
+      document.getElementById("newLngInput").value = currentGPS.lng;
+    }
+
+    function getNewTransformerEditedCoords() {
+      const latRaw = (document.getElementById("newLatInput")?.value ?? "").trim();
+      const lngRaw = (document.getElementById("newLngInput")?.value ?? "").trim();
+      const lat = latRaw !== "" ? parseFloat(latRaw) : NaN;
+      const lng = lngRaw !== "" ? parseFloat(lngRaw) : NaN;
+      if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+        return { lat, lng, isManual: true };
+      }
+      if (hasValidCoords(currentGPS)) {
+        return { lat: currentGPS.lat, lng: currentGPS.lng, isManual: false };
+      }
+      return null;
+    }
+
+
+    function goToPage3() {
+      document.getElementById("page1").classList.add("page-hidden");
+      document.getElementById("page2").classList.add("page-hidden");
+      document.getElementById("page3").classList.remove("page-hidden");
+      renderSurveyList();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function updateStep2Summary(tx) {
+      const box = document.getElementById("step2SelectedSummary");
+      if (!box) return;
+      if (!tx) {
+        box.innerHTML = "ยังไม่ได้เลือกรายการหม้อแปลง";
+        return;
+      }
+      const stInfo = getTransformerSurveyState(tx.id);
+      const hasCoords = hasValidCoords(tx);
+      box.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+          <strong>PEA No: ${escapeHtml(tx.id)}</strong>
+          ${getStateBadgeHTML(stInfo, hasCoords)}
+        </div>
+        <div class="meta">
+          สถานที่ติดตั้ง: ${escapeHtml(tx.name)} | ขนาด: ${escapeHtml(tx.kva)} kVA | ${escapeHtml(tx.phase || "-")} เฟส<br/>
+          พิกัดในระบบ: ${escapeHtml(tx.lat ?? "-")}, ${escapeHtml(tx.lng ?? "-")}
+        </div>
+      `;
+    }
+
+    window.selectFromMap = function (id) {
+      goToPage2(id);
+    };
+
+    function getDrivePreviewImageUrl_(photoUrl) {
+      const raw = String(photoUrl || "").trim();
+      if (!raw || !isSafeHttpUrl(raw)) return "";
+      const m1 = raw.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (m1) return `https://drive.google.com/thumbnail?id=${encodeURIComponent(m1[1])}&sz=w600`;
+      const m2 = raw.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (m2) return `https://drive.google.com/thumbnail?id=${encodeURIComponent(m2[1])}&sz=w600`;
+      return raw;
+    }
+
+    function buildSurveyPhotoBlockHtml_(latestRec, compact = false) {
+      if (!latestRec) return "";
+      const base64Src = String(latestRec.photo || "").trim();
+      const driveUrl = String(latestRec.photoUrl || "").trim();
+      const thumbUrl = getDrivePreviewImageUrl_(driveUrl);
+      const imgSrc = base64Src || thumbUrl;
+      const maxH = compact ? "140px" : "190px";
+      const safeDriveLink = (driveUrl && isSafeHttpUrl(driveUrl))
+        ? `<a href="${escapeHtml(driveUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:4px;font-size:0.78rem;color:#1d4ed8;">🔗 เปิดรูปต้นฉบับบน Google Drive</a>`
+        : "";
+      if (!imgSrc && !safeDriveLink) return "";
+      const imgTag = imgSrc
+        ? `<img src="${escapeHtml(imgSrc)}" alt="รูปสำรวจหน้างาน" style="display:block;margin-top:6px;width:100%;max-width:260px;max-height:${maxH};object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;" onerror="this.style.display='none';" />`
+        : "";
+      return `<div style="margin-top:6px;">${imgTag}${safeDriveLink}</div>`;
+    }
+
+    function searchAndFocusTR() {
+      const q = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
+      applyFilterAndRefresh(true);
+      const filtered = getFilteredMasterList();
+      if (!filtered.length) {
+        if (q) alert(`ไม่พบหม้อแปลงที่ตรงกับคำค้นหา "${document.getElementById("searchInput").value.trim()}"`);
+        return;
+      }
+      const exactMatch = q
+        ? filtered.find(item => String(item.id || "").trim().toLowerCase() === q)
+        : null;
+      const target = exactMatch || filtered[0];
+      const sel = document.getElementById("transformerSelect");
+      if (sel && target) {
+        sel.value = target.id;
+        onSelectTransformer(true);
+      }
+    }
+
+    function clearSearchTR() {
+      const inp = document.getElementById("searchInput");
+      if (inp) inp.value = "";
+      applyFilterAndRefresh(true);
+    }
+
+    function applyFilterAndRefresh(fitAll = false) {
+      renderTransformerSelect();
+      renderMapMarkers();
+      if (fitAll && map && markersLayer) {
+        const layers = markersLayer.getLayers();
+        if (layers.length > 0) {
+          const group = L.featureGroup(layers);
+          map.fitBounds(group.getBounds().pad(0.15), { maxZoom: 15 });
+        }
+      }
+    }
+
+    function getSelectedTransformer() {
+      const id = document.getElementById("transformerSelect").value;
+      return masterList.find(x => x.id === id) || null;
+    }
+
+    function toFiniteCoord_(v) {
+      if (v === null || v === undefined || v === "") return null;
+      const n = typeof v === "number" ? v : parseFloat(String(v).trim());
+      if (!Number.isFinite(n) || n === 0) return null;
+      return n;
+    }
+
+    function calcDistanceMeters(lat1, lon1, lat2, lon2) {
+      const aLat = toFiniteCoord_(lat1);
+      const aLng = toFiniteCoord_(lon1);
+      const bLat = toFiniteCoord_(lat2);
+      const bLng = toFiniteCoord_(lon2);
+      if ([aLat, aLng, bLat, bLng].some(v => v === null)) return null;
+      const R = 6378137; // WGS84 equatorial radius (m)
+      const toRad = d => (d * Math.PI) / 180;
+      const dLat = toRad(bLat - aLat);
+      const dLon = toRad(bLng - aLng);
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLon / 2) ** 2;
+      const meters = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - Math.min(1, a)));
+      return Math.round(meters * 10) / 10;
+    }
+
+    function formatDistanceMeters_(distM) {
+      if (distM === null || distM === undefined || Number.isNaN(Number(distM))) return "-";
+      const m = Number(distM);
+      if (m < 1000) return `${Math.round(m * 10) / 10} ม.`;
+      return `${(m / 1000).toFixed(2)} กม. (${Math.round(m)} ม.)`;
+    }
+
+    function onSelectTransformer(panToMarker = false) {
+      const tx = getSelectedTransformer();
+      const box = document.getElementById("sysInfoBox");
+
+      if (!tx) {
+        box.innerHTML = `<div class="meta">ยังไม่ได้เลือกรายการหม้อแปลง</div>`;
+        renderMapMarkers();
+        return;
+      }
+
+      document.getElementById("correctedName").value = tx.name !== "-" ? (tx.name || "") : "";
+      document.getElementById("correctedKva").value = tx.kva !== "-" ? (tx.kva || "") : "";
+      document.getElementById("correctedLat").value = tx.lat ?? "";
+      document.getElementById("correctedLng").value = tx.lng ?? "";
+
+      const stInfo = getTransformerSurveyState(tx.id);
+      const hasCoords = hasValidCoords(tx);
+      const distVal = (hasValidCoords(currentGPS) && hasCoords)
+        ? calcDistanceMeters(tx.lat, tx.lng, currentGPS.lat, currentGPS.lng)
+        : null;
+      const distText = distVal !== null
+        ? ` | <strong>ห่างจากจุดเดิม (master):</strong> ${escapeHtml(formatDistanceMeters_(distVal))}`
+        : "";
+
+      const navButton = hasCoords
+        ? `<a class="btn-link btn-nav" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(tx.lat)},${encodeURIComponent(tx.lng)}&travelmode=driving" target="_blank" rel="noopener noreferrer">🧭 นำทางด้วย Google Maps</a>`
+        : `<span class="small" style="color:var(--warn);">ไม่มีพิกัดเดิม — กดดึง GPS หน้างานเพื่อบันทึกพิกัด</span>`;
+
+      const repeatWarn = stInfo.state !== "unvisited"
+        ? `<div class="small" style="color:var(--warn);margin-top:4px;">⚠️ หม้อแปลงนี้เคยบันทึกผลสำรวจแล้วเมื่อ ${escapeHtml(stInfo.latest?.timestamp || "-")}</div>`
+        : "";
+
+      const sysBoxPhotoHtml = stInfo.state !== "unvisited"
+        ? buildSurveyPhotoBlockHtml_(stInfo.latest, false)
+        : "";
+      box.innerHTML = `
+        <div class="row" style="justify-content: space-between; align-items: center;">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong>PEA No: ${escapeHtml(tx.id)}</strong>
+              ${getStateBadgeHTML(stInfo, hasCoords)}
+            </div>
+            <div class="meta" style="margin-top:4px;">
+              สถานที่ติดตั้ง: ${escapeHtml(tx.name)}<br/>
+              ขนาด: ${escapeHtml(tx.kva)} kVA | ${escapeHtml(tx.phase || "-")} เฟส | กฟฟ.: ${escapeHtml(tx.office || "-")} | พิกัดระบบ: ${escapeHtml(tx.lat ?? "-")}, ${escapeHtml(tx.lng ?? "-")}${distText}
+            </div>
+            ${repeatWarn}
+            ${sysBoxPhotoHtml}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${navButton}
+            <button type="button" class="btn-primary" onclick="goToPage2('${escapeHtml(tx.id)}')">ไปขั้นตอนที่ 2 (บันทึกผล) →</button>
+          </div>
+        </div>
+      `;
+
+      renderMapMarkers();
+      if (panToMarker && map && hasCoords) {
+        map.setView([tx.lat, tx.lng], Math.max(map.getZoom(), 16));
+        if (markerById[tx.id]) markerById[tx.id].openPopup();
+      }
+    }
+
+    function toggleCorrectedPeaInput() {
+      const cb = document.querySelector('input[name="issueType"][value="PEA ไม่ตรง"]');
+      const wrap = document.getElementById("correctedPeaWrap");
+      if (!wrap) return;
+      const show = !!(cb && cb.checked);
+      wrap.style.display = show ? "block" : "none";
+      if (!show) {
+        const input = document.getElementById("correctedPea");
+        if (input) input.value = "";
+      }
+    }
+
+    function toggleCorrectionSection() {
+      const status = document.getElementById("matchStatus").value;
+      const isMismatch = status.startsWith("ไม่ตรง");
+      document.getElementById("correctionBox").style.display = isMismatch ? "block" : "none";
+      if (isMismatch) toggleCorrectedPeaInput();
+    }
+
+    function focusCurrentLocationOnMap() {
+      const statusEl = document.getElementById("mapLocateStatus");
+      const gpsPage2El = document.getElementById("gpsStatus");
+      const btn = document.getElementById("btnCurrentLocationMap");
+      if (!navigator.geolocation) {
+        if (statusEl) statusEl.textContent = "อุปกรณ์นี้ไม่รองรับ GPS";
+        return alert("อุปกรณ์นี้ไม่รองรับการระบุตำแหน่ง GPS");
+      }
+      if (btn) btn.disabled = true;
+      if (statusEl) statusEl.textContent = "กำลังดึงตำแหน่งปัจจุบัน...";
+      if (gpsPage2El) gpsPage2El.textContent = "กำลังดึงตำแหน่ง GPS...";
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          currentGPS = {
+            lat: Number(pos.coords.latitude.toFixed(6)),
+            lng: Number(pos.coords.longitude.toFixed(6)),
+            accuracy: Math.round(pos.coords.accuracy)
+          };
+          if (gpsPage2El) {
+            gpsPage2El.innerHTML = `<strong>${escapeHtml(currentGPS.lat)}, ${escapeHtml(currentGPS.lng)}</strong> (±${escapeHtml(currentGPS.accuracy)} ม.)`;
+          }
+          renderMapMarkers();
+          if (map) {
+            map.setView([currentGPS.lat, currentGPS.lng], Math.max(map.getZoom(), 17));
+            if (userGpsMarker) userGpsMarker.openTooltip();
+          }
+          const tx = getSelectedTransformer();
+          let compareMsg = "";
+          if (tx && hasValidCoords(tx)) {
+            const d = calcDistanceMeters(tx.lat, tx.lng, currentGPS.lat, currentGPS.lng);
+            compareMsg = ` | ห่างจาก ${tx.id} ประมาณ ${d} เมตร`;
+          }
+          if (statusEl) {
+            statusEl.innerHTML = `📍 ตำแหน่งคุณ: <strong>${escapeHtml(currentGPS.lat)}, ${escapeHtml(currentGPS.lng)}</strong> (±${escapeHtml(currentGPS.accuracy)} ม.)${escapeHtml(compareMsg)}`;
+          }
+          onSelectTransformer(false);
+          if (btn) btn.disabled = false;
+        },
+        (err) => {
+          if (statusEl) statusEl.textContent = `ดึงตำแหน่งไม่สำเร็จ: ${err.message}`;
+          if (gpsPage2El) gpsPage2El.textContent = `ดึง GPS ไม่สำเร็จ: ${err.message}`;
+          if (btn) btn.disabled = false;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    function captureGPS() {
+      const statusEl = document.getElementById("gpsStatus");
+      if (!navigator.geolocation) {
+        statusEl.textContent = "อุปกรณ์นี้ไม่รองรับ GPS";
+        return;
+      }
+      statusEl.textContent = "กำลังดึงตำแหน่ง GPS...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          currentGPS = {
+            lat: Number(pos.coords.latitude.toFixed(6)),
+            lng: Number(pos.coords.longitude.toFixed(6)),
+            accuracy: Math.round(pos.coords.accuracy)
+          };
+          statusEl.innerHTML = `<strong>${escapeHtml(currentGPS.lat)}, ${escapeHtml(currentGPS.lng)}</strong> (±${escapeHtml(currentGPS.accuracy)} ม.)${buildGpsMasterCompareHtml_()}`;
+          const aLat = document.getElementById("actualLatInput");
+          const aLng = document.getElementById("actualLngInput");
+          if (aLat && !aLat.value.trim()) aLat.value = currentGPS.lat;
+          if (aLng && !aLng.value.trim()) aLng.value = currentGPS.lng;
+          if (isNewUnlistedMode) {
+            const nLat = document.getElementById("newLatInput");
+            const nLng = document.getElementById("newLngInput");
+            if (nLat && !nLat.value.trim()) nLat.value = currentGPS.lat;
+            if (nLng && !nLng.value.trim()) nLng.value = currentGPS.lng;
+          }
+          onSelectTransformer(false);
+        },
+        (err) => {
+          statusEl.textContent = `ดึง GPS ไม่สำเร็จ: ${err.message}`;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    function getEditedActualCoords_() {
+      const latRaw = (document.getElementById("actualLatInput")?.value ?? "").trim();
+      const lngRaw = (document.getElementById("actualLngInput")?.value ?? "").trim();
+      if (latRaw === "" && lngRaw === "") return { lat: null, lng: null, hasAny: false, valid: true };
+      if (latRaw === "" || lngRaw === "") return { lat: null, lng: null, hasAny: true, valid: false, msg: "กรุณากรอกพิกัด Latitude และ Longitude ที่วัดได้จริงให้ครบทั้งสองช่อง" };
+      const lat = parseFloat(latRaw);
+      const lng = parseFloat(lngRaw);
+      if (Number.isNaN(lat) || Number.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        return { lat: null, lng: null, hasAny: true, valid: false, msg: "รูปแบบพิกัด Latitude หรือ Longitude ที่วัดได้จริงไม่ถูกต้อง" };
+      }
+      return { lat, lng, hasAny: true, valid: true };
+    }
+
+    function applyActualGpsToActualInputs() {
+      if (!currentGPS || !hasValidCoords(currentGPS)) return alert("กรุณากดปุ่ม 'ดึงพิกัด GPS จริง' ก่อนครับ");
+      document.getElementById("actualLatInput").value = currentGPS.lat;
+      document.getElementById("actualLngInput").value = currentGPS.lng;
+    }
+
+    function clearActualCoordInputs() {
+      const latEl = document.getElementById("actualLatInput");
+      const lngEl = document.getElementById("actualLngInput");
+      if (latEl) latEl.value = "";
+      if (lngEl) lngEl.value = "";
+    }
+
+    function applyActualGpsToCorrection() {
+      if (!currentGPS) return alert("กรุณากดปุ่ม 'ดึงพิกัด GPS จริง' ก่อนครับ");
+      document.getElementById("correctedLat").value = currentGPS.lat;
+      document.getElementById("correctedLng").value = currentGPS.lng;
+    }
+
+    function requestFreshGPS_(timeoutMs = 5000, maximumAgeMs = 15000) {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) return resolve(null);
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            currentGPS = {
+              lat: Number(pos.coords.latitude.toFixed(6)),
+              lng: Number(pos.coords.longitude.toFixed(6)),
+              accuracy: Math.round(pos.coords.accuracy),
+              updatedAt: Date.now()
+            };
+            syncGpsToFormInputs_(false);
+            resolve(currentGPS);
+          },
+          () => resolve(hasValidCoords(currentGPS) ? currentGPS : null),
+          { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: maximumAgeMs }
+        );
+      });
+    }
+
+    function buildGpsMasterCompareHtml_() {
+      if (!hasValidCoords(currentGPS) || isNewUnlistedMode) return "";
+      const tx = getSelectedTransformer();
+      if (!tx || !hasValidCoords(tx)) return "";
+      const d = calcDistanceMeters(tx.lat, tx.lng, currentGPS.lat, currentGPS.lng);
+      if (d === null) return "";
+      return ` <span class="small" style="color:#0f766e;">| ระยะห่างจาก master: <strong>${escapeHtml(formatDistanceMeters_(d))}</strong></span>`;
+    }
+
+    function syncGpsToFormInputs_(overwriteManual = false) {
+      if (!hasValidCoords(currentGPS)) return;
+      const gpsPage2El = document.getElementById("gpsStatus");
+      if (gpsPage2El) {
+        gpsPage2El.innerHTML = `<strong>${escapeHtml(currentGPS.lat)}, ${escapeHtml(currentGPS.lng)}</strong> (±${escapeHtml(currentGPS.accuracy)} ม.) <span class="small">(อัตโนมัติ)</span>${buildGpsMasterCompareHtml_()}`;
+      }
+      const aLat = document.getElementById("actualLatInput");
+      const aLng = document.getElementById("actualLngInput");
+      if (aLat && (overwriteManual || !aLat.value.trim())) aLat.value = currentGPS.lat;
+      if (aLng && (overwriteManual || !aLng.value.trim())) aLng.value = currentGPS.lng;
+      if (isNewUnlistedMode) {
+        const nLat = document.getElementById("newLatInput");
+        const nLng = document.getElementById("newLngInput");
+        if (nLat && (overwriteManual || !nLat.value.trim())) nLat.value = currentGPS.lat;
+        if (nLng && (overwriteManual || !nLng.value.trim())) nLng.value = currentGPS.lng;
+      }
+    }
+
+    function triggerPhotoCapture(inputId) {
+      const el = document.getElementById(inputId);
+      if (el) el.click();
+      if (navigator.geolocation) {
+        const statusEl = document.getElementById("gpsStatus");
+        if (statusEl && !hasValidCoords(currentGPS)) {
+          statusEl.textContent = "กำลังดึง GPS อัตโนมัติ...";
+        }
+        requestFreshGPS_(5000, 10000);
+      }
+    }
+
+    function handlePhotoChange(event) {
+      const file = event.target.files[0];
+      const img = document.getElementById("photoPreview");
+      const note = document.getElementById("photoSourceNote");
+      if (!file) {
+        return;
+      }
+      if (note) {
+        const isCam = event.target.id === "photoCameraInput";
+        note.textContent = `${isCam ? "📷 รูปจากกล้อง" : "🖼️ รูปจากเครื่อง"}: ${file.name}`;
+      }
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const isStale = !currentGPS?.updatedAt || (Date.now() - currentGPS.updatedAt > 20000);
+        if (!hasValidCoords(currentGPS) || isStale) {
+          await requestFreshGPS_(3000, 15000);
+        }
+        const tempImg = new Image();
+        tempImg.onload = () => {
+          const maxW = 1024;
+          const scale = tempImg.width > maxW ? maxW / tempImg.width : 1;
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(tempImg.width * scale);
+          canvas.height = Math.round(tempImg.height * scale);
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(tempImg, 0, 0, canvas.width, canvas.height);
+
+          const tx = isNewUnlistedMode ? null : getSelectedTransformer();
+          const nowText = new Date().toLocaleString("th-TH");
+          const editedActual = getEditedActualCoords_();
+          const cLatRaw = (document.getElementById("correctedLat")?.value ?? "").trim();
+          const cLngRaw = (document.getElementById("correctedLng")?.value ?? "").trim();
+          const cLat = cLatRaw !== "" ? parseFloat(cLatRaw) : NaN;
+          const cLng = cLngRaw !== "" ? parseFloat(cLngRaw) : NaN;
+          const hasCorrectedCoords = !Number.isNaN(cLat) && !Number.isNaN(cLng);
+
+          const newEditedCoords = isNewUnlistedMode ? getNewTransformerEditedCoords() : null;
+          let stampLat = null, stampLng = null, coordTag = "GPS";
+          if (isNewUnlistedMode) {
+            if (newEditedCoords) {
+              stampLat = newEditedCoords.lat;
+              stampLng = newEditedCoords.lng;
+              coordTag = newEditedCoords.isManual ? "พิกัดที่กรอก" : "GPS";
+            }
+          } else if (editedActual.valid && editedActual.hasAny) {
+            stampLat = editedActual.lat;
+            stampLng = editedActual.lng;
+            coordTag = "พิกัดที่กรอก";
+          } else if (hasCorrectedCoords && String(document.getElementById("matchStatus")?.value || "").startsWith("ไม่ตรง")) {
+            stampLat = cLat;
+            stampLng = cLng;
+            coordTag = "พิกัดแก้ไข";
+          } else if (hasValidCoords(currentGPS)) {
+            stampLat = currentGPS.lat;
+            stampLng = currentGPS.lng;
+            coordTag = "GPS";
+          }
+
+          const accSuffix = (coordTag === "GPS" && hasValidCoords(currentGPS))
+            ? ` (±${currentGPS.accuracy ?? "-"}m)`
+            : "";
+          const gpsLine = (stampLat !== null && stampLng !== null)
+            ? `${coordTag}: ${stampLat}, ${stampLng}${accSuffix}`
+            : "GPS: ไม่ระบุพิกัด";
+
+          const refLat = (stampLat !== null && stampLng !== null) ? stampLat : (hasValidCoords(currentGPS) ? currentGPS.lat : null);
+          const refLng = (stampLat !== null && stampLng !== null) ? stampLng : (hasValidCoords(currentGPS) ? currentGPS.lng : null);
+          const photoDist = (refLat !== null && refLng !== null && tx && hasValidCoords(tx))
+            ? calcDistanceMeters(tx.lat, tx.lng, refLat, refLng)
+            : null;
+          const distLine = photoDist !== null
+            ? ` | ห่างจุดเดิม ${formatDistanceMeters_(photoDist)}`
+            : "";
+
+          const newPeaVal = (document.getElementById("newPeaNoInput")?.value || "").trim();
+          const newNameVal = (document.getElementById("newNameInput")?.value || "").trim();
+          const newKvaVal = (document.getElementById("newKvaInput")?.value || "").trim();
+          const displayId = isNewUnlistedMode ? (newPeaVal || "NEW-UNLISTED") : (tx ? tx.id : "-");
+          const nameLine = isNewUnlistedMode
+            ? `[พบใหม่] ${newNameVal || "-"} (${newKvaVal || "-"} kVA)`
+            : (tx ? `${tx.name || "-"} (${tx.kva || "-"} kVA)` : "-");
+
+          const stampLines = [
+            `PEA No: ${displayId} | ${nowText}`,
+            `${gpsLine}${distLine}`,
+            `สถานที่: ${nameLine}`
+          ];
+
+          const fontSize = Math.max(13, Math.round(canvas.width * 0.022));
+          const lineH = Math.round(fontSize * 1.38);
+          const padX = Math.max(12, Math.round(canvas.width * 0.018));
+          const padY = Math.max(10, Math.round(canvas.height * 0.015));
+          const barH = stampLines.length * lineH + padY * 2;
+
+          ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+          ctx.fillRect(0, canvas.height - barH, canvas.width, barH);
+
+          ctx.fillStyle = "#f8fafc";
+          ctx.textBaseline = "top";
+          stampLines.forEach((line, idx) => {
+            ctx.font = idx === 0
+              ? `bold ${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`
+              : `${Math.max(12, fontSize - 1)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+            ctx.fillText(line, padX, canvas.height - barH + padY + idx * lineH, canvas.width - padX * 2);
+          });
+
+          currentPhotoBase64 = canvas.toDataURL("image/jpeg", 0.78);
+          img.src = currentPhotoBase64;
+          img.style.display = "block";
+        };
+        tempImg.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function saveSurveyRecord() {
+      if (isNewUnlistedMode) {
+        if (!currentPhotoBase64) return alert("กรุณาถ่ายรูปหน้างานเพื่อยืนยันความถูกต้องก่อนบันทึก");
+        const rawPea = (document.getElementById("newPeaNoInput").value || "").trim();
+        const newName = (document.getElementById("newNameInput").value || "").trim();
+        const newKva = (document.getElementById("newKvaInput").value || "").trim() || "-";
+        const newPhase = (document.getElementById("newPhaseInput").value || "-").trim();
+        const newOffice = (document.getElementById("newOfficeInput").value || "กฟส.บรบือ").trim();
+        const latRaw = (document.getElementById("newLatInput").value || "").trim();
+        const lngRaw = (document.getElementById("newLngInput").value || "").trim();
+        if (!newName) return alert("กรุณาระบุสถานที่ติดตั้งของหม้อแปลงที่พบใหม่");
+        if ((latRaw !== "" && lngRaw === "") || (latRaw === "" && lngRaw !== "")) {
+          return alert("กรุณากรอกพิกัด Latitude และ Longitude ให้ครบทั้งสองช่อง");
+        }
+        const editedLat = latRaw !== "" ? parseFloat(latRaw) : null;
+        const editedLng = lngRaw !== "" ? parseFloat(lngRaw) : null;
+        if ((editedLat !== null && (Number.isNaN(editedLat) || editedLat < -90 || editedLat > 90)) ||
+            (editedLng !== null && (Number.isNaN(editedLng) || editedLng < -180 || editedLng > 180))) {
+          return alert("รูปแบบพิกัด Latitude หรือ Longitude ไม่ถูกต้อง");
+        }
+        const finalLat = editedLat !== null ? editedLat : (currentGPS ? currentGPS.lat : null);
+        const finalLng = editedLng !== null ? editedLng : (currentGPS ? currentGPS.lng : null);
+        if (finalLat === null || finalLng === null) {
+          const okNoGps = confirm("ยังไม่ได้ระบุพิกัดหรือดึง GPS ของจุดที่พบใหม่ ต้องการบันทึกโดยไม่มีพิกัดหรือไม่?");
+          if (!okNoGps) return;
+        }
+        const now = Date.now();
+        const generatedPea = rawPea || `NEW-${new Date(now).toISOString().slice(2, 10).replace(/-/g, "")}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+        const remark = document.getElementById("remark").value.trim();
+        const record = {
+          surveyId: `SV-${now}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+          transformerId: generatedPea,
+          sysName: `[พบใหม่] ${newName}`,
+          sysLat: null,
+          sysLng: null,
+          sysKva: newKva,
+          sysPhase: newPhase,
+          actualLat: (editedLat !== null ? editedLat : (currentGPS ? currentGPS.lat : finalLat)),
+          actualLng: (editedLng !== null ? editedLng : (currentGPS ? currentGPS.lng : finalLng)),
+          accuracyM: currentGPS ? currentGPS.accuracy : null,
+          distanceM: null,
+          matchStatus: "ไม่ตรงตามระบบ - พบใหม่ไม่มีใน master",
+          issueTypes: "พบหม้อแปลงใหม่ (ไม่มีใน master)",
+          correctedPea: rawPea,
+          correctedName: newName,
+          correctedLat: finalLat,
+          correctedLng: finalLng,
+          correctedKva: newKva !== "-" ? newKva : "",
+          remark: remark ? `[กฟฟ.: ${newOffice}] ${remark}` : `[กฟฟ.: ${newOffice}]`,
+          photo: currentPhotoBase64,
+          photoUrl: "",
+          syncStatus: "pending",
+          lastError: "",
+          timestamp: new Date(now).toLocaleString("th-TH"),
+          createdAt: now
+        };
+        await putQueueItem(record);
+        surveyList = await getAllQueueFromDB();
+        renderSurveyList();
+        renderMapMarkers();
+        clearForm();
+        goToPage1(true);
+        if (navigator.onLine) {
+          syncPendingQueue();
+        } else {
+          alert("บันทึกข้อมูลหม้อแปลงพบใหม่ลงเครื่องแล้ว (รอซิงก์เมื่อออนไลน์)");
+        }
+        return;
+      }
+
+      const tx = getSelectedTransformer();
+      if (!tx) return alert("กรุณาเลือกรายการหม้อแปลงก่อน");
+      if (!currentPhotoBase64) return alert("กรุณาถ่ายรูปหน้างานเพื่อยืนยันความถูกต้องก่อนบันทึก");
+
+      const stInfo = getTransformerSurveyState(tx.id);
+      let reuseSurveyId = null;
+      if (stInfo.state !== "unvisited") {
+        const okRepeat = confirm(`หม้อแปลง ${tx.id} เคยบันทึกผลสำรวจแล้ว ยืนยันการบันทึกทับข้อมูลเดิมใช่หรือไม่?`);
+        if (!okRepeat) return;
+        const existingRec = getCombinedSurveyRecords().find(
+          r => String(r.transformerId || "").trim() === String(tx.id).trim()
+        );
+        if (existingRec && existingRec.surveyId) {
+          reuseSurveyId = String(existingRec.surveyId).trim();
+        }
+      }
+
+      const status = document.getElementById("matchStatus").value;
+      const isMismatch = status.startsWith("ไม่ตรง");
+      const selectedIssues = Array.from(document.querySelectorAll('input[name="issueType"]:checked')).map(el => el.value);
+
+      if (isMismatch && selectedIssues.length === 0) {
+        return alert("กรุณาติ๊กเลือกอย่างน้อย 1 หัวข้อว่าพบสิ่งใดไม่ตรงกับระบบ");
+      }
+
+      const correctedPea = isMismatch ? (document.getElementById("correctedPea")?.value.trim() || "") : "";
+      const correctedName = isMismatch ? document.getElementById("correctedName").value.trim() : "";
+      const correctedKva = isMismatch ? document.getElementById("correctedKva").value.trim() : "";
+      const cLatRaw = document.getElementById("correctedLat").value;
+      const cLngRaw = document.getElementById("correctedLng").value;
+      const correctedLat = isMismatch && cLatRaw !== "" ? parseFloat(cLatRaw) : null;
+      const correctedLng = isMismatch && cLngRaw !== "" ? parseFloat(cLngRaw) : null;
+
+      const editedActual = getEditedActualCoords_();
+      if (!editedActual.valid) return alert(editedActual.msg);
+      const finalActualLat = editedActual.hasAny ? editedActual.lat : (currentGPS ? currentGPS.lat : null);
+      const finalActualLng = editedActual.hasAny ? editedActual.lng : (currentGPS ? currentGPS.lng : null);
+
+      const remark = document.getElementById("remark").value.trim();
+      const refLat = (typeof finalActualLat === "number") ? finalActualLat : (hasValidCoords(currentGPS) ? currentGPS.lat : null);
+      const refLng = (typeof finalActualLng === "number") ? finalActualLng : (hasValidCoords(currentGPS) ? currentGPS.lng : null);
+      const distanceM = (refLat !== null && refLng !== null && hasValidCoords(tx))
+        ? calcDistanceMeters(tx.lat, tx.lng, refLat, refLng)
+        : null;
+
+      const now = Date.now();
+      const record = {
+        surveyId: reuseSurveyId || (`SV-${now}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`),
+        transformerId: tx.id,
+        sysName: tx.name,
+        sysLat: tx.lat,
+        sysLng: tx.lng,
+        sysKva: tx.kva,
+        sysPhase: tx.phase,
+        actualLat: finalActualLat,
+        actualLng: finalActualLng,
+        accuracyM: currentGPS ? currentGPS.accuracy : null,
+        distanceM,
+        matchStatus: status,
+        issueTypes: selectedIssues.join(", "),
+        correctedPea,
+        correctedName,
+        correctedLat,
+        correctedLng,
+        correctedKva,
+        remark,
+        photo: currentPhotoBase64,
+        photoUrl: "",
+        syncStatus: "pending",
+        lastError: "",
+        timestamp: new Date(now).toLocaleString("th-TH"),
+        createdAt: now
+      };
+
+      await putQueueItem(record);
+      surveyList = await getAllQueueFromDB();
+      renderSurveyList();
+      renderTransformerSelect(tx.id);
+      renderMapMarkers();
+      clearForm();
+
+      goToPage1(true);
+
+      if (navigator.onLine) {
+        syncPendingQueue();
+      } else {
+        alert("บันทึกผลการสำรวจลงเครื่องแล้ว และกลับมาหน้าแผนที่อัตโนมัติ (สถานะเปลี่ยนเป็น 'สำรวจแล้ว')");
+      }
+    }
+
+    function clearForm() {
+      document.getElementById("matchStatus").value = "ตรงตามระบบ";
+      toggleCorrectionSection();
+      document.querySelectorAll('input[name="issueType"]').forEach(el => el.checked = false);
+      const peaEl = document.getElementById("correctedPea");
+      if (peaEl) peaEl.value = "";
+      toggleCorrectedPeaInput();
+      document.getElementById("remark").value = "";
+      clearActualCoordInputs();
+      const camEl = document.getElementById("photoCameraInput");
+      const galEl = document.getElementById("photoGalleryInput");
+      if (camEl) camEl.value = "";
+      if (galEl) galEl.value = "";
+      const noteEl = document.getElementById("photoSourceNote");
+      if (noteEl) noteEl.textContent = "ยังไม่ได้เลือกรูปภาพ";
+      document.getElementById("photoPreview").style.display = "none";
+      currentPhotoBase64 = "";
+      onSelectTransformer(false);
+    }
+
+    function getSyncBadge(status) {
+      const map = {
+        pending: { cls: "b-pending", label: "รอซิงก์" },
+        syncing: { cls: "b-syncing", label: "กำลังส่ง..." },
+        synced: { cls: "b-synced", label: "ซิงก์แล้ว" },
+        error: { cls: "b-error", label: "ส่งไม่สำเร็จ" }
+      };
+      const info = map[status] || map.pending;
+      return `<span class="badge ${info.cls}">${info.label}</span>`;
+    }
+
+    function renderSurveyList() {
+      const combinedList = getCombinedSurveyRecords();
+      document.getElementById("surveyCount").textContent = combinedList.length;
+      const countBtnEl = document.getElementById("surveyCountBtn");
+      if (countBtnEl) countBtnEl.textContent = combinedList.length;
+      const pendingCount = surveyList.filter(x => x.syncStatus === "pending" || x.syncStatus === "syncing").length;
+      const syncedCount = combinedList.filter(x => x.syncStatus === "synced").length;
+      const errorCount = surveyList.filter(x => x.syncStatus === "error").length;
+
+      document.getElementById("queueSummary").textContent =
+        `รอซิงก์ (เครื่องนี้): ${pendingCount} | ซิงก์แล้ว (รวมทุกเครื่อง): ${syncedCount} | ผิดพลาด: ${errorCount}`;
+
+      const listEl = document.getElementById("surveyList");
+      if (!combinedList.length) {
+        listEl.innerHTML = `<div class="meta" style="margin-top:10px;">ยังไม่มีรายการที่บันทึก</div>`;
+        return;
+      }
+
+      listEl.innerHTML = combinedList.map(r => {
+        const isOk = r.matchStatus === "ตรงตามระบบ";
+        const matchCls = isOk ? "b-ok" : "b-diff";
+        const correctionDetail = !isOk ? `
+          <div style="margin-top:6px; padding:8px; background:#fffbeb; border-radius:6px; border:1px solid #fde68a;">
+            <strong>รายการแก้ไข (${escapeHtml(r.issueTypes || "-")}):</strong><br/>
+            PEA No ใหม่: ${escapeHtml(r.correctedPea || "-")} | สถานที่ติดตั้งใหม่: ${escapeHtml(r.correctedName || "-")} | ขนาด kVA ใหม่: ${escapeHtml(r.correctedKva || "-")}<br/>
+            พิกัดใหม่: ${escapeHtml(r.correctedLat ?? "-")}, ${escapeHtml(r.correctedLng ?? "-")}
+          </div>
+        ` : "";
+
+        const safePhotoLink = (r.photoUrl && isSafeHttpUrl(r.photoUrl))
+          ? `<br/><a href="${escapeHtml(r.photoUrl)}" target="_blank" rel="noopener noreferrer">เปิดรูปยืนยันบน Google Drive</a>`
+          : "";
+
+        updateSelectedSurveyCount();
+        return `
+          <div class="item-card">
+            <div class="item-top">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input type="checkbox" class="item-check" ${selectedSurveyIds.has(r.surveyId) ? "checked" : ""} onchange="toggleSurveySelection('${escapeHtml(r.surveyId)}', this.checked)" />
+                <strong>${escapeHtml(r.transformerId)}</strong> — ${escapeHtml(r.sysName)}
+              </div>
+              <div class="row" style="gap: 6px; align-items:center;">
+                ${getSyncBadge(r.syncStatus)}
+                <span class="badge ${matchCls}">${isOk ? "ตรงตามระบบ" : "บันทึกแก้ไข"}</span>
+                <button type="button" class="btn-outline btn-sm" onclick="deleteSingleSurvey('${escapeHtml(r.surveyId)}')">🗑️ ลบรายการนี้</button>
+              </div>
+            </div>
+            <div class="meta" style="margin-top:6px;">
+              เวลา: ${escapeHtml(r.timestamp)}<br/>
+              พิกัดที่วัดได้จริง: ${escapeHtml(r.actualLat ?? "-")}, ${escapeHtml(r.actualLng ?? "-")}
+              ${(() => {
+                const liveDist = (toFiniteCoord_(r.actualLat) !== null && toFiniteCoord_(r.actualLng) !== null && toFiniteCoord_(r.sysLat) !== null && toFiniteCoord_(r.sysLng) !== null)
+                  ? calcDistanceMeters(r.sysLat, r.sysLng, r.actualLat, r.actualLng)
+                  : (r.distanceM !== null && r.distanceM !== undefined && r.distanceM !== "" ? Number(r.distanceM) : null);
+                return liveDist !== null && !Number.isNaN(liveDist)
+                  ? ` (ห่างจาก master: ${escapeHtml(formatDistanceMeters_(liveDist))})`
+                  : "";
+              })()}
+              ${correctionDetail}
+              ${r.remark ? `<br/>หมายเหตุ: ${escapeHtml(r.remark)}` : ""}
+              ${safePhotoLink}
+              ${r.lastError ? `<br/><span style="color:var(--danger);">ข้อผิดพลาด: ${escapeHtml(r.lastError)}</span>` : ""}
+            </div>
+            ${r.photo ? `<img src="${escapeHtml(r.photo)}" style="margin-top:8px; max-height:170px; border-radius:6px;" alt="หลักฐาน" />` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function manualSync() {
+      if (!getGasUrl()) {
+        return alert("กรุณาวาง Google Apps Script Web App URL ในช่องด้านบนแล้วกด 'บันทึก URL' ก่อนครับ");
+      }
+      await syncPendingQueue();
+    }
+
+    async function syncPendingQueue() {
+      if (isSyncingQueue) return;
+      const gasUrl = getGasUrl();
+      if (!gasUrl) return;
+
+      const syncBtn = document.getElementById("syncBtn");
+      const progressBox = document.getElementById("syncProgressBox");
+
+      if (!navigator.onLine) {
+        progressBox.textContent = "ไม่มีอินเทอร์เน็ต — ข้อมูลถูกเก็บในคิวออฟไลน์แล้ว";
+        return;
+      }
+
+      isSyncingQueue = true;
+      syncBtn.disabled = true;
+
+      try {
+        const targets = surveyList.filter(x => x.syncStatus === "pending" || x.syncStatus === "error");
+        if (!targets.length) {
+          progressBox.textContent = "ไม่มีรายการค้างซิงก์";
+          return;
+        }
+
+        for (let i = 0; i < targets.length; i++) {
+          if (!navigator.onLine) break;
+          const item = targets[i];
+          progressBox.textContent = `กำลังซิงก์รายการที่ ${i + 1} / ${targets.length} (${item.transformerId})...`;
+
+          await putQueueItem({ ...item, syncStatus: "syncing", lastError: "" });
+          surveyList = await getAllQueueFromDB();
+          renderSurveyList();
+
+          try {
+            const res = await fetch(gasUrl, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({
+                surveyId: item.surveyId,
+                transformerId: item.transformerId,
+                sysName: item.sysName,
+                sysLat: item.sysLat,
+                sysLng: item.sysLng,
+                sysKva: item.sysKva,
+                sysPhase: item.sysPhase,
+                actualLat: item.actualLat,
+                actualLng: item.actualLng,
+                accuracyM: item.accuracyM,
+                distanceM: item.distanceM,
+                matchStatus: item.matchStatus,
+                issueTypes: item.issueTypes,
+                correctedPea: item.correctedPea || "",
+                correctedName: item.correctedName,
+                correctedLat: item.correctedLat,
+                correctedLng: item.correctedLng,
+                correctedKva: item.correctedKva,
+                remark: item.remark,
+                timestamp: item.timestamp,
+                photoBase64: item.photo || "",
+                photoMimeType: "image/jpeg"
+              })
+            });
+
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            if (!data.ok) throw new Error(data.error || "บันทึกไม่สำเร็จ");
+
+            await putQueueItem({
+              ...item,
+              syncStatus: "synced",
+              photoUrl: data.photoUrl || item.photoUrl || "",
+              lastError: ""
+            });
+          } catch (err) {
+            await putQueueItem({
+              ...item,
+              syncStatus: "error",
+              lastError: err.message || "ส่งข้อมูลไม่สำเร็จ"
+            });
+          }
+
+          surveyList = await getAllQueueFromDB();
+          renderSurveyList();
+        }
+
+        progressBox.textContent = `ซิงก์เสร็จสิ้นล่าสุดเมื่อ ${new Date().toLocaleTimeString("th-TH")}`;
+        await pullRemoteState(true);
+      } finally {
+        isSyncingQueue = false;
+        syncBtn.disabled = false;
+      }
+    }
+
+
+    // === Pure-JS ESRI Shapefile (.zip) Exporter (Point, WGS84 EPSG:4326, DBF field names <= 10 chars) ===
+    const DBF_FIELD_MAP = [
+      { key: "surveyId",      dbf: "SURVEY_ID",  type: "C", len: 24 },
+      { key: "pea_no",        dbf: "PEA_NO",     type: "C", len: 20 },
+      { key: "cor_pea",       dbf: "COR_PEA",    type: "C", len: 20 },
+      { key: "sys_name",      dbf: "SYS_NAME",   type: "C", len: 80 },
+      { key: "cor_name",      dbf: "COR_NAME",   type: "C", len: 80 },
+      { key: "kva",           dbf: "KVA",        type: "C", len: 12 },
+      { key: "cor_kva",       dbf: "COR_KVA",    type: "C", len: 12 },
+      { key: "phase",         dbf: "PHASE",      type: "C", len: 10 },
+      { key: "status",        dbf: "STATUS",     type: "C", len: 28 },
+      { key: "issues",        dbf: "ISSUES",     type: "C", len: 80 },
+      { key: "lat",           dbf: "LAT",        type: "N", len: 13, dec: 6 },
+      { key: "lng",           dbf: "LNG",        type: "N", len: 13, dec: 6 },
+      { key: "coord_src",     dbf: "COORD_SRC",  type: "C", len: 12 },
+      { key: "acc_m",         dbf: "ACC_M",      type: "N", len: 8,  dec: 0 },
+      { key: "dist_m",        dbf: "DIST_M",     type: "N", len: 8,  dec: 0 },
+      { key: "sync_st",       dbf: "SYNC_ST",    type: "C", len: 12 },
+      { key: "timestamp",     dbf: "TIMESTAMP",  type: "C", len: 28 }
+    ];
+
+    function sanitizeDbfFieldName_(name) {
+      return String(name || "").toUpperCase().replace(/[^A-Z0-9_]/g, "_").slice(0, 10);
+    }
+
+    function pickBestCoordsForShp_(r) {
+      const cLat = parseFloat(r.correctedLat);
+      const cLng = parseFloat(r.correctedLng);
+      if (!Number.isNaN(cLat) && !Number.isNaN(cLng) && cLat !== 0 && cLng !== 0) {
+        return { lat: cLat, lng: cLng, src: "CORRECTED" };
+      }
+      const aLat = parseFloat(r.actualLat);
+      const aLng = parseFloat(r.actualLng);
+      if (!Number.isNaN(aLat) && !Number.isNaN(aLng) && aLat !== 0 && aLng !== 0) {
+        return { lat: aLat, lng: aLng, src: "ACTUAL_GPS" };
+      }
+      const sLat = parseFloat(r.sysLat);
+      const sLng = parseFloat(r.sysLng);
+      if (!Number.isNaN(sLat) && !Number.isNaN(sLng) && sLat !== 0 && sLng !== 0) {
+        return { lat: sLat, lng: sLng, src: "MASTER_SYS" };
+      }
+      return null;
+    }
+
+    function buildShpAndShx_(features) {
+      // Point shape type = 1; each record: 8-byte header + 20-byte point (type 1, X=lng, Y=lat)
+      const recordContentBytes = 20;
+      const recordTotalBytes = 8 + recordContentBytes;
+      const shpSize = 100 + features.length * recordTotalBytes;
+      const shxSize = 100 + features.length * 8;
+
+      const shpBuf = new ArrayBuffer(shpSize);
+      const shpView = new DataView(shpBuf);
+      const shxBuf = new ArrayBuffer(shxSize);
+      const shxView = new DataView(shxBuf);
+
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const f of features) {
+        if (f.lng < minX) minX = f.lng;
+        if (f.lat < minY) minY = f.lat;
+        if (f.lng > maxX) maxX = f.lng;
+        if (f.lat > maxY) maxY = f.lat;
+      }
+      if (!features.length) { minX = minY = maxX = maxY = 0; }
+
+      function writeHeader(view, fileLengthWords) {
+        view.setInt32(0, 9994, false);
+        view.setInt32(24, fileLengthWords, false);
+        view.setInt32(28, 1000, true);
+        view.setInt32(32, 1, true); // Point
+        view.setFloat64(36, minX, true);
+        view.setFloat64(44, minY, true);
+        view.setFloat64(52, maxX, true);
+        view.setFloat64(60, maxY, true);
+      }
+
+      writeHeader(shpView, shpSize / 2);
+      writeHeader(shxView, shxSize / 2);
+
+      let shpOffset = 100;
+      let shxOffset = 100;
+      features.forEach((f, idx) => {
+        const recNum = idx + 1;
+        // SHP record
+        shpView.setInt32(shpOffset, recNum, false);
+        shpView.setInt32(shpOffset + 4, recordContentBytes / 2, false);
+        shpView.setInt32(shpOffset + 8, 1, true);
+        shpView.setFloat64(shpOffset + 12, f.lng, true);
+        shpView.setFloat64(shpOffset + 20, f.lat, true);
+
+        // SHX record (offset & content length in 16-bit words)
+        shxView.setInt32(shxOffset, shpOffset / 2, false);
+        shxView.setInt32(shxOffset + 4, recordContentBytes / 2, false);
+
+        shpOffset += recordTotalBytes;
+        shxOffset += 8;
+      });
+
+      return { shp: new Uint8Array(shpBuf), shx: new Uint8Array(shxBuf) };
+    }
+
+    function encodeAsciiOrLatin_(str, maxBytes) {
+      // Transliterate/strip non-ASCII safely for classic DBF header compatibility; UTF-8 .cpg is also included
+      const clean = String(str ?? "").replace(/[\r\n]+/g, " ").trim();
+      const encoder = new TextEncoder();
+      const utf8 = encoder.encode(clean);
+      const out = new Uint8Array(maxBytes);
+      out.fill(0x20);
+      const copyLen = Math.min(utf8.length, maxBytes);
+      for (let i = 0; i < copyLen; i++) out[i] = utf8[i];
+      return out;
+    }
+
+    function buildDbf_(rows) {
+      const fields = DBF_FIELD_MAP.map(fd => ({
+        ...fd,
+        dbf: sanitizeDbfFieldName_(fd.dbf)
+      }));
+      const numFields = fields.length;
+      const headerSize = 32 + numFields * 32 + 1;
+      const recordSize = 1 + fields.reduce((sum, f) => sum + f.len, 0);
+      const totalSize = headerSize + rows.length * recordSize;
+
+      const buf = new Uint8Array(totalSize);
+      const view = new DataView(buf.buffer);
+      const now = new Date();
+
+      buf[0] = 0x03; // dBASE III
+      buf[1] = now.getFullYear() - 1900;
+      buf[2] = now.getMonth() + 1;
+      buf[3] = now.getDate();
+      view.setInt32(4, rows.length, true);
+      view.setInt16(8, headerSize, true);
+      view.setInt16(10, recordSize, true);
+      buf[29] = 0x57; // LDID hint
+
+      let fOffset = 32;
+      for (const f of fields) {
+        const nameBytes = encodeAsciiOrLatin_(f.dbf, 10);
+        for (let i = 0; i < 10; i++) buf[fOffset + i] = nameBytes[i] === 0x20 ? 0x00 : nameBytes[i];
+        buf[fOffset + 11] = f.type.charCodeAt(0);
+        buf[fOffset + 16] = f.len;
+        buf[fOffset + 17] = f.dec || 0;
+        fOffset += 32;
+      }
+      buf[32 + numFields * 32] = 0x0D; // Header terminator
+
+      let rOffset = headerSize;
+      for (const row of rows) {
+        buf[rOffset] = 0x20; // Valid record
+        let cOffset = rOffset + 1;
+        for (const f of fields) {
+          const rawVal = row[f.key];
+          if (f.type === "N") {
+            const num = parseFloat(rawVal);
+            let txt = "";
+            if (!Number.isNaN(num) && Number.isFinite(num)) {
+              txt = f.dec ? num.toFixed(f.dec) : String(Math.round(num));
+            }
+            const padded = txt.padStart(f.len, " ").slice(-f.len);
+            for (let i = 0; i < f.len; i++) buf[cOffset + i] = padded.charCodeAt(i);
+          } else {
+            const encoded = encodeAsciiOrLatin_(rawVal, f.len);
+            buf.set(encoded, cOffset);
+          }
+          cOffset += f.len;
+        }
+        rOffset += recordSize;
+      }
+      return buf;
+    }
+
+    // CRC32 & Store ZIP builder (no external dependency required)
+    const CRC32_TABLE_ = (() => {
+      const t = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        t[n] = c >>> 0;
+      }
+      return t;
+    })();
+
+    function crc32_(bytes) {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) {
+        c = CRC32_TABLE_[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+      }
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function buildStoreZip_(entries) {
+      const enc = new TextEncoder();
+      const parts = [];
+      const centralParts = [];
+      let offset = 0;
+
+      for (const entry of entries) {
+        const nameBytes = enc.encode(entry.name);
+        const data = entry.data instanceof Uint8Array ? entry.data : new Uint8Array(entry.data);
+        const crc = crc32_(data);
+
+        const localHdr = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(localHdr.buffer);
+        lv.setUint32(0, 0x04034B50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0x0800, true); // UTF-8 flag
+        lv.setUint16(8, 0, true); // Store
+        lv.setUint16(10, 0, true);
+        lv.setUint16(12, 0x0021, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, data.length, true);
+        lv.setUint32(22, data.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        lv.setUint16(28, 0, true);
+        localHdr.set(nameBytes, 30);
+
+        parts.push(localHdr, data);
+
+        const cenHdr = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(cenHdr.buffer);
+        cv.setUint32(0, 0x02014B50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint16(12, 0, true);
+        cv.setUint16(14, 0x0021, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, data.length, true);
+        cv.setUint32(24, data.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint16(30, 0, true);
+        cv.setUint16(32, 0, true);
+        cv.setUint16(34, 0, true);
+        cv.setUint16(36, 0, true);
+        cv.setUint32(38, 0, true);
+        cv.setUint32(42, offset, true);
+        cenHdr.set(nameBytes, 46);
+
+        centralParts.push(cenHdr);
+        offset += localHdr.length + data.length;
+      }
+
+      const centralSize = centralParts.reduce((s, b) => s + b.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054B50, true);
+      ev.setUint16(4, 0, true);
+      ev.setUint16(6, 0, true);
+      ev.setUint16(8, entries.length, true);
+      ev.setUint16(10, entries.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+      ev.setUint16(20, 0, true);
+
+      return new Blob([...parts, ...centralParts, eocd], { type: "application/zip" });
+    }
+
+    function exportShapefileZip() {
+      const records = getCombinedSurveyRecords();
+      if (!records.length) {
+        return alert("ยังไม่มีข้อมูลสำรวจสำหรับ Export Shapefile");
+      }
+
+      const features = [];
+      const dbfRows = [];
+
+      for (const r of records) {
+        const coords = pickBestCoordsForShp_(r);
+        if (!coords) continue;
+        features.push({ lat: coords.lat, lng: coords.lng });
+        dbfRows.push({
+          surveyId: r.surveyId || "",
+          pea_no: r.transformerId || "",
+          cor_pea: r.correctedPea || "",
+          sys_name: r.sysName || "",
+          cor_name: r.correctedName || "",
+          kva: r.sysKva ?? "",
+          cor_kva: r.correctedKva ?? "",
+          phase: r.sysPhase || "",
+          status: r.matchStatus || "",
+          issues: r.issueTypes || "",
+          lat: coords.lat,
+          lng: coords.lng,
+          coord_src: coords.src,
+          acc_m: r.accuracyM ?? "",
+          dist_m: r.distanceM ?? "",
+          sync_st: r.syncStatus || "synced",
+          timestamp: r.timestamp || ""
+        });
+      }
+
+      if (!features.length) {
+        return alert("ไม่พบรายการที่มีพิกัด Latitude/Longitude ที่ถูกต้องสำหรับสร้าง Shapefile");
+      }
+
+      const baseName = `pea_transformer_survey_${new Date().toISOString().slice(0, 10)}`;
+      const { shp, shx } = buildShpAndShx_(features);
+      const dbf = buildDbf_(dbfRows);
+      const prjText = 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]]';
+      const cpgText = "UTF-8";
+      const enc = new TextEncoder();
+
+      const zipBlob = buildStoreZip_([
+        { name: `${baseName}.shp`, data: shp },
+        { name: `${baseName}.shx`, data: shx },
+        { name: `${baseName}.dbf`, data: dbf },
+        { name: `${baseName}.prj`, data: enc.encode(prjText) },
+        { name: `${baseName}.cpg`, data: enc.encode(cpgText) }
+      ]);
+
+      const url = URL.createObjectURL(zipBlob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${baseName}.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCSV() {
+      const records = getCombinedSurveyRecords();
+      if (!records.length) return alert("ยังไม่มีข้อมูลสำรวจสำหรับ Export");
+      const headers = [
+        "surveyId","transformerId","sysName","sysLat","sysLng","sysKva","sysPhase",
+        "actualLat","actualLng","accuracyM","distanceM","matchStatus","issueTypes",
+        "correctedPea","correctedName","correctedLat","correctedLng","correctedKva",
+        "remark","timestamp","syncStatus","photoUrl"
+      ];
+      const rows = records.map(r => headers.map(h => {
+        const val = r[h] ?? "";
+        return `"${String(val).replace(/"/g, '""')}"`;
+      }).join(","));
+      const blob = new Blob(["\uFEFF" + [headers.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `pea-transformer-survey-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function deleteSurveysByIds(surveyIds, confirmText) {
+      const ids = Array.from(new Set((surveyIds || []).filter(Boolean)));
+      if (!ids.length) return alert("กรุณาเลือกรายการที่ต้องการลบก่อนครับ");
+      if (!ensureDeletePermission()) return;
+      if (!confirm(confirmText)) return;
+
+      const progressBox = document.getElementById("syncProgressBox");
+      const gasUrl = getGasUrl();
+      const idSet = new Set(ids);
+      const targets = getCombinedSurveyRecords().filter(r => idSet.has(r.surveyId));
+      const photoUrls = targets.map(r => r.photoUrl).filter(Boolean);
+
+      for (const id of ids) deletedSurveyIds.add(id);
+      await deleteQueueItemsDB(ids);
+      surveyList = await getAllQueueFromDB();
+      remoteSurveys = remoteSurveys.filter(r => !idSet.has(r.surveyId));
+      for (const id of ids) selectedSurveyIds.delete(id);
+      renderSurveyList();
+      applyFilterAndRefresh(true);
+
+      if (gasUrl && navigator.onLine) {
+        if (progressBox) progressBox.textContent = `กำลังลบ ${ids.length} รายการบน Google Sheets และรูปใน Drive...`;
+        try {
+          const res = await fetch(gasUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              action: "deleteSurveys",
+              surveyIds: ids,
+              photoUrls: photoUrls,
+              adminPin: getAdminPin()
+            })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || "ลบข้อมูลบน Google Sheets ไม่สำเร็จ");
+          if (progressBox) {
+            progressBox.textContent = `ลบ ${ids.length} รายการเรียบร้อยแล้ว (${new Date().toLocaleTimeString("th-TH")})`;
+          }
+          await pullRemoteState(true);
+        } catch (err) {
+          if (progressBox) {
+            progressBox.textContent = `ลบในเครื่องแล้ว แต่ลบใน Google Sheets ไม่สำเร็จ: ${err.message}`;
+          }
+          alert(`ลบในเครื่องแล้ว แต่ลบใน Google Sheets ไม่สำเร็จ: ${err.message}`);
+        }
+      }
+    }
+
+    async function deleteSingleSurvey(surveyId) {
+      await deleteSurveysByIds([surveyId], `ยืนยันการลบรายการ ${surveyId} รวมถึงข้อมูลในชีต surveys และไฟล์รูปใน Google Drive?`);
+    }
+
+    async function deleteSelectedSurveys() {
+      const ids = Array.from(selectedSurveyIds);
+      await deleteSurveysByIds(ids, `ยืนยันการลบ ${ids.length} รายการที่เลือก รวมถึงข้อมูลในชีต surveys และไฟล์รูปใน Google Drive?`);
+    }
+
+    async function clearAllSurvey() {
+      if (!ensureDeletePermission()) return;
+      const ok = confirm("ยืนยันการลบข้อมูลสำรวจทั้งหมดในเครื่อง ลบข้อมูลในชีต surveys บน Google Sheets และลบไฟล์รูปยืนยันในโฟลเดอร์ Google Drive ด้วยใช่หรือไม่?");
+      if (!ok) return;
+
+      const progressBox = document.getElementById("syncProgressBox");
+      const gasUrl = getGasUrl();
+
+      for (const r of getCombinedSurveyRecords()) {
+        if (r?.surveyId) deletedSurveyIds.add(String(r.surveyId).trim());
+      }
+      await clearQueueDB();
+      surveyList = [];
+      remoteSurveys = [];
+      selectedSurveyIds.clear();
+      renderSurveyList();
+      applyFilterAndRefresh(true);
+
+      if (gasUrl && navigator.onLine) {
+        if (progressBox) progressBox.textContent = "กำลังลบข้อมูลในชีต surveys และไฟล์รูปใน Google Drive...";
+        try {
+          const res = await fetch(gasUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ action: "clearSurveys", adminPin: getAdminPin() })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || "ลบข้อมูลบน Google Sheets ไม่สำเร็จ");
+          if (progressBox) {
+            progressBox.textContent = `ล้างข้อมูลในเครื่อง ชีต surveys และไฟล์รูปใน Google Drive เรียบร้อยแล้ว (${new Date().toLocaleTimeString("th-TH")})`;
+          }
+          await pullRemoteState(true);
+        } catch (err) {
+          if (progressBox) {
+            progressBox.textContent = `ล้างในเครื่องแล้ว แต่ลบใน Google Sheets ไม่สำเร็จ: ${err.message}`;
+          }
+          alert(`ล้างข้อมูลในเครื่องแล้ว แต่ลบใน Google Sheets ไม่สำเร็จ: ${err.message}`);
+        }
+      } else {
+        if (progressBox) {
+          progressBox.textContent = "ล้างข้อมูลในเครื่องแล้ว (ออฟไลน์/ยังไม่ตั้งค่า URL — ยังไม่ได้ลบใน Google Sheets)";
+        }
+      }
+    }
+
+    window.addEventListener("online", () => {
+      updateNetworkBadge();
+      updateDeletePermissionUI();
+      syncPendingQueue();
+      pullRemoteState(true);
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && navigator.onLine && autoRealtimeEnabled) {
+        pullRemoteState(true);
+        if (surveyList.some(x => x.syncStatus === "pending" || x.syncStatus === "error")) {
+          syncPendingQueue();
+        }
+      }
+    });
+    window.addEventListener("offline", updateNetworkBadge);
+
+    (async function init() {
+      try {
+        const gasInputEl = document.getElementById("gasUrlInput");
+        if (gasInputEl) gasInputEl.value = getGasUrl();
+      } catch (e) {}
+      try {
+        initMap();
+      } catch (e) {
+        const m = document.getElementById("map");
+        if (m) m.innerHTML = "<div style='padding:16px;color:#64748b;'>ไม่สามารถโหลดแผนที่ได้ในขณะนี้ แต่ยังใช้งานฟอร์มและบันทึกข้อมูลได้ตามปกติ</div>";
+      }
+      updateNetworkBadge();
+      try {
+        const masterData = await getMasterFromDB();
+        masterList = masterData.items || [];
+        populateKvaFilter();
+        surveyList = await getAllQueueFromDB();
+
+        if (masterList.length > 0) {
+          setMasterMetaText(
+            `พร้อมใช้งานออฟไลน์ (${masterList.length} รายการ${masterData.lastPull ? ` | ดึงล่าสุด: ${masterData.lastPull}` : ""})`
+          );
+        } else if (navigator.onLine && getGasUrl()) {
+          pullMasterFromSheet();
+        } else {
+          setMasterMetaText("ยังไม่มีข้อมูลในเครื่อง — ตรวจสอบการตั้งค่า DEFAULT_GAS_URL ในไฟล์แล้วกด 'ดึงฐานข้อมูลจาก Google Sheets'");
+        }
+
+        applyFilterAndRefresh(true);
+        renderSurveyList();
+        if (navigator.onLine && surveyList.some(x => x.syncStatus === "pending" || x.syncStatus === "error")) {
+          syncPendingQueue();
+        }
+        if (navigator.onLine && getGasUrl()) {
+          pullRemoteState(true);
+        }
+        startRealtimeLoop();
+        if (navigator.geolocation) {
+          requestFreshGPS_(6000, 30000);
+        }
+      } catch (err) {
+        setMasterMetaText("โหมดสำรอง (ไม่สามารถเปิดฐานข้อมูลในเครื่องได้: " + (err.message || err) + ")");
+        renderSurveyList();
+      }
+    })();
+  </script>
+</body>
+</html>
